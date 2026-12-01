@@ -5075,3 +5075,96 @@ input[type="radio"] {
     grid-column: 1 / -1;
   }
 }
+
+/* ══════════════════════════════════════
+   PC (tela larga + mouse): menu lateral, rolagem escura, hover
+   Tablets (toque) continuam com o menu de baixo.
+══════════════════════════════════════ */
+@media (min-width: 1100px) and (hover: hover) and (pointer: fine) {
+  #root {
+    padding-left: 104px; /* espaço do menu lateral */
+  }
+
+  .container {
+    padding-bottom: 48px;
+  }
+
+  .bottom-nav {
+    top: 50%;
+    bottom: auto;
+    left: 16px;
+    transform: translateY(-50%);
+    width: 76px;
+    max-width: none;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 6px;
+  }
+
+  .bottom-nav-btn {
+    flex: none;
+    width: 100%;
+    padding: 10px 4px 8px;
+  }
+
+  .bottom-nav-more-wrap {
+    flex: none;
+    width: 100%;
+  }
+
+  /* menu "Mais" abre ao lado da barra */
+  .bottom-nav-more-menu {
+    top: 50%;
+    bottom: auto;
+    left: 104px;
+    transform: translateY(-50%);
+  }
+
+  .bottom-nav-btn:hover {
+    background: rgba(255, 255, 255, 0.05);
+  }
+
+  /* cards reagem ao mouse */
+  .home-card,
+  .home-mini-card,
+  .card {
+    transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .home-mini-card:hover,
+  .card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(129, 140, 248, 0.35);
+  }
+  .home-card:hover {
+    border-color: rgba(255, 255, 255, 0.12);
+  }
+}
+
+@media (min-width: 1440px) and (hover: hover) and (pointer: fine) {
+  .container {
+    max-width: 1320px;
+  }
+}
+
+/* Barra de rolagem escura (PC) */
+@media (hover: hover) and (pointer: fine) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: #2a3142 transparent;
+  }
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #2a3142;
+    border-radius: 99px;
+    border: 2px solid #0b0d12;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #3a4358;
+  }
+}
