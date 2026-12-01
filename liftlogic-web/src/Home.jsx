@@ -11,7 +11,7 @@ import {
   arrayMove,
   SortableContext,
   useSortable,
-  verticalListSortingStrategy,
+  rectSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { supabase } from "./lib/supabase";
@@ -1609,8 +1609,9 @@ export default function Home({
       >
         <SortableContext
           items={blocos.map((b) => b.id)}
-          strategy={verticalListSortingStrategy}
+          strategy={rectSortingStrategy}
         >
+          <div className={`home-blocos ${editandoHome ? "editando" : ""}`}>
           {blocos.map((bloco) => (
             <BlocoArrastavel
               key={bloco.id}
@@ -2334,6 +2335,7 @@ export default function Home({
               )}
             </BlocoArrastavel>
           ))}
+          </div>
         </SortableContext>
       </DndContext>
 
@@ -2364,7 +2366,7 @@ function BlocoArrastavel({ bloco, editando, onToggleVisivel, children }) {
   if (!bloco.visivel && !editando) return null;
 
   return (
-    <div ref={setNodeRef} style={style}>
+    <div ref={setNodeRef} style={style} className="home-bloco">
       {editando && (
         <div className="home-bloco-edit-bar">
           <span className="home-bloco-drag" {...attributes} {...listeners}>
