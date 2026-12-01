@@ -262,6 +262,8 @@ export default function RegistroRapido({ user, onRegistrado, onFalha }) {
             onClick={(e) => e.stopPropagation()}
             style={{
               width: "100%",
+              maxWidth: 560,
+              margin: "0 auto",
               background: "linear-gradient(155deg, #181d28, #12161e)",
               borderTopLeftRadius: 20,
               borderTopRightRadius: 20,

@@ -15,7 +15,7 @@ import {
   arrayMove,
   SortableContext,
   useSortable,
-  verticalListSortingStrategy,
+  rectSortingStrategy,
 } from "@dnd-kit/sortable";
 import {
   LineChart,
@@ -5071,7 +5071,7 @@ Puxada frontal 4x10
                     >
                       <SortableContext
                         items={exerciciosFiltrados.map((ex) => ex.id)}
-                        strategy={verticalListSortingStrategy}
+                        strategy={rectSortingStrategy}
                       >
                         {exerciciosFiltrados.map((ex) => (
                           <ExercicioCard

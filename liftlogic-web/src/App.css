@@ -5002,3 +5002,76 @@ input[type="radio"] {
   cursor: pointer;
   box-shadow: none;
 }
+
+/* ══════════════════════════════════════
+   TABLET (≥ 768px): ocupa a tela em vez de uma coluna de celular
+══════════════════════════════════════ */
+@media (min-width: 768px) {
+  .container {
+    max-width: 1180px;
+    padding-left: 32px;
+    padding-right: 32px;
+  }
+
+  /* Home: blocos em colunas (no "Personalizar" volta para 1 coluna) */
+  .home-blocos {
+    column-count: 2;
+    column-gap: 18px;
+  }
+  .home-blocos > .home-bloco {
+    break-inside: avoid;
+    margin-bottom: 18px;
+  }
+  .home-blocos.editando {
+    column-count: 1;
+    max-width: 640px;
+    margin: 0 auto;
+  }
+
+  .home-greeting {
+    font-size: 2rem;
+  }
+
+  /* Treino: cards de exercício lado a lado */
+  .lista-exercicios {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    gap: 14px;
+    align-items: start;
+  }
+  .lista-exercicios > .card {
+    margin-bottom: 0;
+  }
+  .lista-exercicios > .empty-msg {
+    grid-column: 1 / -1;
+  }
+
+  /* menu de baixo um pouco mais largo */
+  .bottom-nav {
+    max-width: 620px;
+  }
+  .bottom-nav-more-menu {
+    min-width: 460px;
+  }
+}
+
+/* Tablet deitado / telas grandes: 3 colunas na Home */
+@media (min-width: 1100px) {
+  .home-blocos {
+    column-count: 3;
+  }
+}
+
+/* Tablet deitado: formulário de exercício em 2 colunas (metade da altura) */
+@media (min-width: 1100px) {
+  .form-cadastro {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 14px;
+    align-items: start;
+  }
+  .form-cadastro > label + div,
+  .form-cadastro > button[type="submit"] {
+    grid-column: 1 / -1;
+  }
+}
