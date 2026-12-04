@@ -5168,3 +5168,13 @@ input[type="radio"] {
     background: #3a4358;
   }
 }
+
+/* Calendário da Rotina não estica na tela larga */
+@media (min-width: 768px) {
+  .rotina-grade-header,
+  .rotina-grade-semana {
+    max-width: 720px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+}
