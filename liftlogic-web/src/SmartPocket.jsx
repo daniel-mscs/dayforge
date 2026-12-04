@@ -1789,6 +1789,7 @@ export default function SmartPocket({ user }) {
             style={{
               flex: "0 0 auto",
               width: "22%",
+              maxWidth: 124, // no PC/tablet não vira um bloco gigante
               aspectRatio: "1.3",
               display: "flex",
               flexDirection: "column",
@@ -1820,6 +1821,7 @@ export default function SmartPocket({ user }) {
           style={{
             flex: "0 0 auto",
             width: "22%",
+            maxWidth: 124,
             aspectRatio: "1.3",
             display: "flex",
             flexDirection: "column",
