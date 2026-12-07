@@ -23,6 +23,31 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 
 const PERIODOS = ["Acordar", "Manhã", "Tarde", "Noite"];
+
+async function buscarTarefasDosDias(ids) {
+  const todas = [];
+  const POR_GRUPO = 60;
+  const PAGINA = 1000;
+  for (let i = 0; i < ids.length; i += POR_GRUPO) {
+    const grupo = ids.slice(i, i + POR_GRUPO);
+    for (let de = 0; ; de += PAGINA) {
+      const { data, error } = await supabase
+        .from("rotina_tarefas")
+        .select("*")
+        .in("dia_id", grupo)
+        .order("ordem", { ascending: true })
+        .order("id", { ascending: true })
+        .range(de, de + PAGINA - 1);
+      if (error) {
+        console.error("Erro ao buscar tarefas:", error.message);
+        break;
+      }
+      todas.push(...(data || []));
+      if (!data || data.length < PAGINA) break;
+    }
+  }
+  return todas.sort((a, b) => (a.ordem ?? 0) - (b.ordem ?? 0));
+}
 const MESES = [
   "Janeiro",
   "Fevereiro",
@@ -260,11 +285,11 @@ export default function Rotina({ user }) {
 
     setDias(diasData);
     const ids = diasData.map((d) => d.id);
-    const { data: tarefasData } = await supabase
-      .from("rotina_tarefas")
-      .select("*")
-      .in("dia_id", ids)
-      .order("ordem", { ascending: true });
+    // O Supabase devolve no máximo 1000 linhas por consulta. Com a rotina do
+    // ano inteiro, buscar tudo de uma vez cortava as tarefas a partir da 4ª
+    // de cada período (vinham só as de ordem 0, 1 e 2). Busca em partes:
+    // grupos de dias (URL curta) e páginas de 1000.
+    const tarefasData = await buscarTarefasDosDias(ids);
 
     const agrupado = {};
     diasData.forEach((d) => {
