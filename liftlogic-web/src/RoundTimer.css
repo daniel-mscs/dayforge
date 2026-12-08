@@ -356,3 +356,8 @@
 }
 
 .rt-chips .rt-chip { padding: 8px 12px; }
+
+.rt-icone-btn.rt-voz-on {
+  color: var(--rt-cor);
+  border-color: color-mix(in srgb, var(--rt-cor) 45%, transparent);
+}
