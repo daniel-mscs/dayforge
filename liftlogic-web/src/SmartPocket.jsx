@@ -851,7 +851,7 @@ export default function SmartPocket({ user }) {
   const marcarContaPaga = async (conta, valorPago) => {
     const val = parseFloat(valorPago);
     if (!val) return toast("Informe o valor pago!", "error");
-    const hojeStr = new Date().toISOString().split("T")[0];
+    const hojeStr = formatarDataHoje(); // data local (UTC virava o dia seguinte após 21h)
     const { error } = await supabase
       .from("financeiro_contas")
       .update({ valor_pago: val, data_pago: hojeStr })

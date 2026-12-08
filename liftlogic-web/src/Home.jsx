@@ -649,7 +649,7 @@ export default function Home({
         .from("treinos_finalizados")
         .select("treino, created_at")
         .eq("user_id", user.id)
-        .gte("created_at", inicioSemana + "T00:00:00"),
+        .gte("created_at", new Date(inicioSemana + "T00:00:00").toISOString()),
     ]);
     if (p) setPerfil(p);
     if (h) setHistorico(h);

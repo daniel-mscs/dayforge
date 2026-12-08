@@ -59,7 +59,7 @@ export default function MetasPessoais({ user }) {
             .from("treinos_finalizados")
             .select("id", { count: "exact", head: true })
             .eq("user_id", user.id)
-            .gte("created_at", m.data_inicio + "T00:00:00");
+            .gte("created_at", new Date(m.data_inicio + "T00:00:00").toISOString());
           contagens[m.id] = count || 0;
         }),
       );
