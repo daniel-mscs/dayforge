@@ -294,13 +294,6 @@ export default function Cardio({ user }) {
       </div>
     );
 
-  if (false)
-    return (
-      <div style={{ textAlign: "center", color: "#64748b", paddingTop: 40 }}>
-        Carregando cardio... 🏃
-      </div>
-    );
-
   return (
     <div
       style={{

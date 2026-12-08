@@ -74,7 +74,7 @@ export default function Insights({ user }) {
         .from("treinos_finalizados")
         .select("created_at, tempo_segundos, kcal")
         .eq("user_id", user.id)
-        .gte("created_at", inicio + "T00:00:00"),
+        .gte("created_at", new Date(inicio + "T00:00:00").toISOString()),
     ]);
     setSono(sonoData || []);
     setHumor(humorData || []);

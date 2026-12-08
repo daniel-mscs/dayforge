@@ -454,7 +454,7 @@ export default function Stats({ user }) {
         .select("*")
         .eq("user_id", user.id)
         .gte("created_at", inicioPrev)
-        .lte("created_at", fimPrev + "T23:59:59"),
+        .lte("created_at", new Date(fimPrev + "T23:59:59").toISOString()),
       supabase
         .from("agua_registro")
         .select("*")
@@ -539,7 +539,7 @@ export default function Stats({ user }) {
           .select("*")
           .eq("user_id", user.id)
           .gte("created_at", inicioMes)
-          .lte("created_at", fimMesStr + "T23:59:59"),
+          .lte("created_at", new Date(fimMesStr + "T23:59:59").toISOString()),
         supabase
           .from("agua_registro")
           .select("*")

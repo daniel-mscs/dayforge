@@ -98,8 +98,8 @@ export default function Coach({ user }) {
           .from("treinos_finalizados")
           .select("*")
           .eq("user_id", user.id)
-          .gte("created_at", inicio + "T00:00:00")
-          .lte("created_at", fim + "T23:59:59"),
+          .gte("created_at", new Date(inicio + "T00:00:00").toISOString())
+          .lte("created_at", new Date(fim + "T23:59:59").toISOString()),
         supabase
           .from("cardio_registro")
           .select("*")

@@ -132,6 +132,8 @@ export async function gerarPdfTreino({ exercicios, divisao }) {
     y += 10;
   });
 
-  const nomeArquivo = `treino-${new Date().toISOString().split("T")[0]}.pdf`;
+  const agora = new Date();
+  const dataLocal = new Date(agora.getTime() - agora.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const nomeArquivo = `treino-${dataLocal}.pdf`;
   return { doc, nomeArquivo };
 }

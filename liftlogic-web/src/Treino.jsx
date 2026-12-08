@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { supabase } from "./lib/supabase";
 import { TextToSpeech } from "@capacitor-community/text-to-speech";
 import ModalDescanso from "./ModalDescanso";
@@ -17,47 +17,16 @@ import {
   useSortable,
   rectSortingStrategy,
 } from "@dnd-kit/sortable";
-import {
-  LineChart,
-  Line,
-  BarChart,
-  Bar,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-  CartesianGrid,
-} from "recharts";
 import { CSS } from "@dnd-kit/utilities";
 import "./App.css";
 import Home from "./Home";
-import Rotina from "./Rotina";
-import Planos from "./Planos";
-import Foco from "./Foco";
 import Faculdade from "./Faculdade";
 import Ingles from "./Ingles";
 import Notas from "./Notas";
 import Habitos from "./Habitos";
-import Agua from "./Agua";
-import Peso from "./Peso";
 import Suplementos from "./Suplementos";
-import Insights from "./Insights";
 import Dieta from "./Dieta";
-import Macros from "./Macros";
-import Passos from "./Passos";
-import Stats from "./Stats";
-import HomeWP from "./HomeWP";
-import SmartPocket from "./SmartPocket";
-import RPG from "./RPG";
-import Sono from "./Sono";
-import Cardio from "./Cardio";
-import RoundTimer from "./RoundTimer";
-import Coach from "./Coach";
 import BottomNav from "./BottomNav";
-import ModalResumo from "./ModalResumo";
-import TreinoStats from "./TreinoStats";
-import PerfilTab from "./PerfilTab";
-import Alunos from "./Alunos";
 import { definirTipoConta } from "./lib/profissional";
 import { ganharXP } from "./lib/rpg";
 import { acharGif, rankearGifs, buscarGifs } from "./lib/gifs";
@@ -104,6 +73,89 @@ import {
   extrairTextoImagem,
   parsearTreinoTexto,
 } from "./lib/pdfImportarTreino";
+
+// ─── Telas carregadas sob demanda ───────────────────────────────────────
+// Antes todas as telas iam juntas no arquivo principal (~1,6 MB), o que
+// deixava a abertura do app mais lenta. Agora cada uma vem só quando é aberta
+// e, logo depois que o app abre, são pré-carregadas em segundo plano.
+const IMPORTS_TELAS = {
+  ModalResumo: () => import("./ModalResumo"),
+  Rotina: () => import("./Rotina"),
+  Planos: () => import("./Planos"),
+  Foco: () => import("./Foco"),
+  Agua: () => import("./Agua"),
+  Peso: () => import("./Peso"),
+  Insights: () => import("./Insights"),
+  Macros: () => import("./Macros"),
+  Passos: () => import("./Passos"),
+  Stats: () => import("./Stats"),
+  HomeWP: () => import("./HomeWP"),
+  SmartPocket: () => import("./SmartPocket"),
+  RPG: () => import("./RPG"),
+  Sono: () => import("./Sono"),
+  Cardio: () => import("./Cardio"),
+  RoundTimer: () => import("./RoundTimer"),
+  Coach: () => import("./Coach"),
+  TreinoStats: () => import("./TreinoStats"),
+  PerfilTab: () => import("./PerfilTab"),
+  Alunos: () => import("./Alunos"),
+};
+
+function TelaCarregando() {
+  return (
+    <div
+      style={{
+        padding: "48px 0",
+        textAlign: "center",
+        color: "#64748b",
+        fontSize: 13,
+      }}
+    >
+      Carregando...
+    </div>
+  );
+}
+
+function telaSobDemanda(nome) {
+  const Componente = lazy(IMPORTS_TELAS[nome]);
+  const Tela = (props) => (
+    <Suspense fallback={<TelaCarregando />}>
+      <Componente {...props} />
+    </Suspense>
+  );
+  Tela.displayName = nome;
+  return Tela;
+}
+
+const ModalResumo = telaSobDemanda("ModalResumo");
+const Rotina = telaSobDemanda("Rotina");
+const Planos = telaSobDemanda("Planos");
+const Foco = telaSobDemanda("Foco");
+const Agua = telaSobDemanda("Agua");
+const Peso = telaSobDemanda("Peso");
+const Insights = telaSobDemanda("Insights");
+const Macros = telaSobDemanda("Macros");
+const Passos = telaSobDemanda("Passos");
+const Stats = telaSobDemanda("Stats");
+const HomeWP = telaSobDemanda("HomeWP");
+const SmartPocket = telaSobDemanda("SmartPocket");
+const RPG = telaSobDemanda("RPG");
+const Sono = telaSobDemanda("Sono");
+const Cardio = telaSobDemanda("Cardio");
+const RoundTimer = telaSobDemanda("RoundTimer");
+const Coach = telaSobDemanda("Coach");
+const TreinoStats = telaSobDemanda("TreinoStats");
+const PerfilTab = telaSobDemanda("PerfilTab");
+const Alunos = telaSobDemanda("Alunos");
+
+// Pré-carrega as telas quando o app fica ocioso (navegação instantânea depois)
+function preCarregarTelas() {
+  const carregar = () =>
+    Object.values(IMPORTS_TELAS).forEach((imp) => imp().catch(() => {}));
+  if ("requestIdleCallback" in window)
+    window.requestIdleCallback(carregar, { timeout: 4000 });
+  else setTimeout(carregar, 2500);
+}
 
 // Fallback pra gerar um id único quando crypto.randomUUID() não existe
 // (acontece em alguns WebViews Android mais antigos, ou fora de HTTPS).
@@ -439,6 +491,9 @@ function ExercicioCard({
 }
 
 function Treino({ logout, user, abrirPerfil, onAbrirPerfilConcluido }) {
+  useEffect(() => {
+    preCarregarTelas();
+  }, []);
   const TREINO_START_KEY = "liftlogic_treino_inicio";
   const TREINO_ATIVO_KEY = "liftlogic_treino_ativo";
   const MAX_TREINO_SEG = 5 * 60 * 60;
@@ -459,7 +514,10 @@ function Treino({ logout, user, abrirPerfil, onAbrirPerfilConcluido }) {
     useState(false);
   const [modalImportarPDF, setModalImportarPDF] = useState(false);
   // Tipo de conta (aluno/profissional) e código do profissional
-  const [conta, setConta] = useState({ tipo_conta: "aluno", codigo_profissional: null });
+  const [conta, setConta] = useState({
+    tipo_conta: "aluno",
+    codigo_profissional: null,
+  });
   const [textoTreinoImport, setTextoTreinoImport] = useState("");
   const [processandoPDF, setProcessandoPDF] = useState(false);
   const [progressoOCR, setProgressoOCR] = useState(0);
@@ -3081,10 +3139,9 @@ function Treino({ logout, user, abrirPerfil, onAbrirPerfilConcluido }) {
                   style={{ fontSize: 12, color: "#64748b", marginBottom: 18 }}
                 >
                   Sobe o PDF ou uma foto da sua ficha de treino, ou cole o
-                  treino em texto lá embaixo. Eu tento reconhecer os
-                  exercícios sozinho (procurando padrões tipo
-                  "3x12" e "40kg") — depois você confere e corrige antes de
-                  aplicar.
+                  treino em texto lá embaixo. Eu tento reconhecer os exercícios
+                  sozinho (procurando padrões tipo "3x12" e "40kg") — depois
+                  você confere e corrige antes de aplicar.
                   <br />
                   <span style={{ color: "#f59e0b" }}>
                     ⚠️ Foto de texto impresso funciona bem. Letra de mão pode
@@ -3122,8 +3179,13 @@ function Treino({ logout, user, abrirPerfil, onAbrirPerfilConcluido }) {
                 {/* Colar texto (igual à importação da Rotina) */}
                 {(() => {
                   const lido = parsearTreinoTexto(textoTreinoImport);
-                  const letras = Object.keys(lido).filter((l) => lido[l].length);
-                  const total = letras.reduce((acc, l) => acc + lido[l].length, 0);
+                  const letras = Object.keys(lido).filter(
+                    (l) => lido[l].length,
+                  );
+                  const total = letras.reduce(
+                    (acc, l) => acc + lido[l].length,
+                    0,
+                  );
                   return (
                     <div style={{ marginTop: 18 }}>
                       <div
@@ -3286,7 +3348,11 @@ Puxada frontal 4x10
                                 e.target.value,
                               )
                             }
-                            style={{ fontSize: 12, padding: 8, marginBottom: 6 }}
+                            style={{
+                              fontSize: 12,
+                              padding: 8,
+                              marginBottom: 6,
+                            }}
                           />
                           <div
                             style={{
@@ -4152,19 +4218,21 @@ Puxada frontal 4x10
         </div>
       )}
 
-      <ModalResumo
-        modalResumo={modalResumo}
-        treinoAtivo={treinoAtivo}
-        tempoTotal={tempoTotal}
-        exercicios={exercicios}
-        concluidos={concluidos}
-        confirmarFinalizarTreino={confirmarFinalizarTreino}
-        setModalResumo={setModalResumo}
-        inicioTreinoRef={inicioTreinoRef}
-        timerRef={timerRef}
-        setTempoTotal={setTempoTotal}
-        formatarTempo={formatarTempo}
-      />
+      {modalResumo && (
+        <ModalResumo
+          modalResumo={modalResumo}
+          treinoAtivo={treinoAtivo}
+          tempoTotal={tempoTotal}
+          exercicios={exercicios}
+          concluidos={concluidos}
+          confirmarFinalizarTreino={confirmarFinalizarTreino}
+          setModalResumo={setModalResumo}
+          inicioTreinoRef={inicioTreinoRef}
+          timerRef={timerRef}
+          setTempoTotal={setTempoTotal}
+          formatarTempo={formatarTempo}
+        />
+      )}
       <BottomNav
         abaPrincipal={abaPrincipal}
         setAbaPrincipal={setAbaPrincipal}
@@ -4209,7 +4277,10 @@ Puxada frontal 4x10
       {abaPrincipal === "cardio" && <Cardio user={user} />}
       {abaPrincipal === "roundtimer" && <RoundTimer user={user} />}
       {abaPrincipal === "alunos" && (
-        <Alunos perfil={conta} onAbrirPerfil={() => setAbaPrincipal("perfil")} />
+        <Alunos
+          perfil={conta}
+          onAbrirPerfil={() => setAbaPrincipal("perfil")}
+        />
       )}
       {abaPrincipal === "coach" && <Coach user={user} />}
 
