@@ -20,6 +20,7 @@ import {
   X,
 } from "lucide-react";
 import {
+  nomesDosUsuarios,
   buscarUsuarios,
   enviarPedidoAmizade,
   aceitarPedido,
@@ -175,16 +176,14 @@ export default function RPG({ user, xpExterno }) {
       .select("user_id, xp, nivel, avatar_cor")
       .order("xp", { ascending: false });
 
-    const rankComPerfil = await Promise.all(
-      (rankData || []).map(async (r) => {
-        const { data: p } = await supabase
-          .from("perfil")
-          .select("nome")
-          .eq("user_id", r.user_id)
-          .single();
-        return { ...r, nome: p?.nome || "Anônimo" };
-      }),
+    // Nomes de todos de uma vez (antes era uma consulta por jogador)
+    const nomes = await nomesDosUsuarios(
+      (rankData || []).map((r) => r.user_id),
     );
+    const rankComPerfil = (rankData || []).map((r) => ({
+      ...r,
+      nome: nomes[r.user_id] || "Anônimo",
+    }));
     setRanking(rankComPerfil);
 
     const { data: amizadesData } = await supabase

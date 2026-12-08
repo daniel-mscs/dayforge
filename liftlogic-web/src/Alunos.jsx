@@ -159,9 +159,19 @@ function TreinoAluno({ alunoId }) {
   const [importar, salvandoImport] = useTravado(async () => {
     if (!totalLido) return;
     const linhas = [];
+    const idsSuperset = {};
+    const novoId = () =>
+      globalThis.crypto?.randomUUID?.() ??
+      "10000000-1000-4000-8000-100000000000".replace(/[018]/g, (c) =>
+        (c ^ ((Math.random() * 16) >> (c / 4))).toString(16),
+      );
     Object.entries(lido).forEach(([letra, lista]) =>
       lista.forEach((ex, i) =>
         linhas.push({
+          observacao: ex.observacao || null,
+          superset_id: ex.superset
+            ? (idsSuperset[`${letra}|${ex.superset}`] ||= novoId())
+            : null,
           user_id: alunoId,
           treino: letra,
           nome: ex.nome,
