@@ -1984,8 +1984,13 @@ function Treino({ logout, user, abrirPerfil, onAbrirPerfilConcluido }) {
     }
 
     const novosExercicios = [];
+    // Chave de bi-set do leitor ("ss1") → um superset_id de verdade por treino
+    const idsSuperset = {};
     Object.entries(treinoImportado).forEach(([letra, lista]) => {
       lista.forEach((ex, index) => {
+        const chaveSs = ex.superset ? `${letra}|${ex.superset}` : null;
+        if (chaveSs && !idsSuperset[chaveSs])
+          idsSuperset[chaveSs] = gerarUUID();
         novosExercicios.push({
           nome: ex.nome || "Exercício sem nome",
           grupo_muscular: ex.grupo_muscular || "Geral",
@@ -2003,6 +2008,8 @@ function Treino({ logout, user, abrirPerfil, onAbrirPerfilConcluido }) {
           ordem: index,
           equipamento: ex.equipamento || "maquina",
           descanso_segundos: Number(ex.descanso_segundos) || 90,
+          observacao: ex.observacao || null,
+          superset_id: chaveSs ? idsSuperset[chaveSs] : null,
         });
       });
     });
@@ -3336,6 +3343,30 @@ Puxada frontal 4x10
                               ×
                             </button>
                           </div>
+                          {(ex.superset || ex.observacao) && (
+                            <div
+                              style={{
+                                display: "flex",
+                                flexWrap: "wrap",
+                                gap: 6,
+                                fontSize: 11,
+                                marginBottom: 6,
+                              }}
+                            >
+                              {ex.superset && (
+                                <span
+                                  style={{ color: "#f97316", fontWeight: 700 }}
+                                >
+                                  🔗 Bi-set
+                                </span>
+                              )}
+                              {ex.observacao && (
+                                <span style={{ color: "#94a3b8" }}>
+                                  📝 {ex.observacao}
+                                </span>
+                              )}
+                            </div>
+                          )}
                           <input
                             type="text"
                             placeholder="Grupo muscular (ex: Peito)"

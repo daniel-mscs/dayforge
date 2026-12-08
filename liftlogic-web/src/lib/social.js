@@ -3,15 +3,35 @@ import { supabase } from "./supabase";
 // ══════════════════════════════════════
 // Busca de usuários (por nome, pra adicionar aliados)
 // ══════════════════════════════════════
+// Usa a função buscar_usuarios (devolve só user_id + nome). Se o SQL de
+// privacidade ainda não foi rodado, cai na consulta direta antiga.
 export async function buscarUsuarios(query, meuId) {
   if (!query || query.trim().length < 2) return [];
-  const { data } = await supabase
+  const { data, error } = await supabase.rpc("buscar_usuarios", {
+    termo: query.trim(),
+  });
+  if (!error) return data || [];
+  const { data: antigo } = await supabase
     .from("perfil")
     .select("user_id, nome")
     .ilike("nome", `%${query.trim()}%`)
     .neq("user_id", meuId)
     .limit(15);
-  return data || [];
+  return antigo || [];
+}
+
+// Nomes de vários usuários numa consulta só: { user_id: nome }
+export async function nomesDosUsuarios(ids) {
+  const unicos = [...new Set((ids || []).filter(Boolean))];
+  if (!unicos.length) return {};
+  let { data, error } = await supabase.rpc("nomes_usuarios", { ids: unicos });
+  if (error) {
+    ({ data } = await supabase
+      .from("perfil")
+      .select("user_id, nome")
+      .in("user_id", unicos));
+  }
+  return Object.fromEntries((data || []).map((p) => [p.user_id, p.nome]));
 }
 
 // ══════════════════════════════════════

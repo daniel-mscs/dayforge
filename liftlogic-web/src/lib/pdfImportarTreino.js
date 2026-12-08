@@ -47,11 +47,13 @@ export async function extrairTextoPDF(file) {
 }
 
 // Cabeçalho de dia: "TREINO A", "Treino B - Costas", "Dia 2", "Ficha C: Pernas"
-const REGEX_DIA = /\b(?:treino|dia|ficha)\s*[-:]?\s*([A-E]|[1-5])\b(?:\s*[-–—:(|]\s*(.+?)\)?\s*$)?/i;
+const REGEX_DIA =
+  /\b(?:treino|dia|ficha)\s*[-:]?\s*([A-E]|[1-5])\b(?:\s*[-–—:(|]\s*(.+?)\)?\s*$)?/i;
 // "4x12", "4 x 10-12", "3X15"
 const REGEX_SERIES_REPS = /(\d+)\s*[xX×]\s*(\d+)(?:\s*[-–a]\s*\d+)?/;
 // "3 séries de 12", "4 series x 10 repetições"
-const REGEX_SERIES_DE = /(\d+)\s*s[ée]ries?\s*(?:de|x|com)?\s*(\d+)(?:\s*[-–a]\s*\d+)?\s*(?:repeti[çc][õo]es|reps?)?/i;
+const REGEX_SERIES_DE =
+  /(\d+)\s*s[ée]ries?\s*(?:de|x|com)?\s*(\d+)(?:\s*[-–a]\s*\d+)?\s*(?:repeti[çc][õo]es|reps?)?/i;
 // "3 séries + 1 dropset | 10-15 repetições" (séries e reps separados por texto)
 const REGEX_SERIES_REPS_SEPARADOS =
   /(\d+)\s*s[ée]ries?\b.*?(\d+)(?:\s*[-–a]\s*\d+)?\s*(?:repeti[çc][õo]es|reps?)\b/i;
@@ -65,7 +67,8 @@ const REGEX_IGNORAR =
 const REGEX_LIXO_NOME =
   /\b(?:carga n[ãa]o informada|peso corporal|at[ée] a falha|\+\s*\d+\s*drop-?sets?|drop-?sets?)\b/gi;
 // "60s", "90 seg", "descanso 60 segundos" (sem confundir com "3 séries")
-const REGEX_DESCANSO = /(?:descanso\s*[:-]?\s*)?(\d+)\s*(?:segundos|seg|s)(?![\p{L}])/iu;
+const REGEX_DESCANSO =
+  /(?:descanso\s*[:-]?\s*)?(\d+)\s*(?:segundos|seg|s)(?![\p{L}])/iu;
 const LETRAS = ["A", "B", "C", "D", "E"];
 // "Segunda - Peito", "Terça-feira: Costas", "SÁBADO (Pernas)"
 const REGEX_DIA_SEMANA =
@@ -106,6 +109,23 @@ export function parsearTreinoTexto(texto) {
   // Linha de texto sem séries/reps: pode ser o nome do exercício da linha de
   // baixo ("Supino reto" / "4 séries de 10") ou um cabeçalho de grupo.
   let pendente = null;
+  // Bi-set / tri-set: exercícios "A:", "B:", "C:" dentro do mesmo bloco
+  // ganham a mesma chave e viram um superset no app
+  let superset = null;
+  let contadorSuperset = 0;
+  const fecharSuperset = () => {
+    if (superset) {
+      const membros = Object.values(dias)
+        .flat()
+        .filter((e) => e.superset === superset);
+      const explicito = membros.find((e) => e._descansoExplicito);
+      if (explicito)
+        membros.forEach(
+          (e) => (e.descanso_segundos = explicito.descanso_segundos),
+        );
+    }
+    superset = null;
+  };
 
   // "PEITO E TRÍCEPS" → "Peito e Tríceps"
   const formatarGrupo = (g) =>
@@ -116,6 +136,7 @@ export function parsearTreinoTexto(texto) {
           .replace(/\s(E|De|Do|Da|Dos|Das)\s/g, (m) => m.toLowerCase())
       : g;
   const novoDia = (letra, grupo) => {
+    fecharSuperset();
     letraAtual = letra;
     grupoAtual = formatarGrupo(grupo);
     if (!dias[letraAtual]) dias[letraAtual] = [];
@@ -125,7 +146,8 @@ export function parsearTreinoTexto(texto) {
   const descartarPendente = () => {
     if (pendente && pendente.length <= 40) {
       if (!letraAtual) novoDia("A", pendente);
-      else if (dias[letraAtual].length === 0 || !grupoAtual) grupoAtual = formatarGrupo(pendente);
+      else if (dias[letraAtual].length === 0 || !grupoAtual)
+        grupoAtual = formatarGrupo(pendente);
       else novoDia(proximaLetra(), pendente);
     }
     pendente = null;
@@ -151,10 +173,40 @@ export function parsearTreinoTexto(texto) {
     }
 
     if (!matchSeriesReps && REGEX_IGNORAR.test(limparTexto(linha))) {
-      // "Descanso: 90s" solto vale para o exercício anterior
-      const d = linha.match(REGEX_DESCANSO);
+      const texto = limparTexto(linha);
       const lista = letraAtual && dias[letraAtual];
-      if (d && lista?.length) lista[lista.length - 1].descanso_segundos = Number(d[1]);
+      const ultimo = lista?.length ? lista[lista.length - 1] : null;
+      // "BI-SET 1: A/B/C" abre um bloco; "Alternar os exercícios..." fecha
+      if (/^(?:bi|tri|giant)-?set|^circuito/i.test(texto)) {
+        fecharSuperset();
+        superset = `ss${++contadorSuperset}`;
+        pendente = null;
+        return;
+      }
+      if (/^alternar/i.test(texto)) {
+        fecharSuperset();
+        return;
+      }
+      // "Instrução: ..." / "Obs: ..." vira observação do exercício anterior
+      const instrucao = texto.match(
+        /^(?:instru[çc][ãa]o|obs(?:erva[çc][ãa]o)?)\s*[:-]?\s*(.+)$/i,
+      );
+      if (instrucao && ultimo) {
+        ultimo.observacao = [ultimo.observacao, instrucao[1]]
+          .filter(Boolean)
+          .join(" · ");
+        return;
+      }
+      // "Descanso: 90s" solto vale para o exercício anterior (e todo o bi-set)
+      const d = linha.match(REGEX_DESCANSO);
+      if (d && ultimo) {
+        ultimo.descanso_segundos = Number(d[1]);
+        ultimo._descansoExplicito = true;
+        if (ultimo.superset)
+          lista
+            .filter((e) => e.superset === ultimo.superset)
+            .forEach((e) => (e.descanso_segundos = Number(d[1])));
+      }
       return;
     }
 
@@ -178,6 +230,8 @@ export function parsearTreinoTexto(texto) {
 
     // Nome = a linha inteira, tirando numeração e os números já capturados
     const temDropset = /drop-?set/i.test(linha);
+    const dropset = linha.match(/\+\s*(\d+)\s*drop-?sets?/i);
+    const ateFalha = /at[ée] a falha/i.test(linha);
     let nome = linha
       .replace(/^\s*(?:\d+\s*[.)º°-]|[-–—•*]+)\s*/, "")
       .replace(/^[A-E]\s*[:)]\s*/, "")
@@ -202,9 +256,17 @@ export function parsearTreinoTexto(texto) {
     } else if (pendente) {
       descartarPendente();
     }
+    // Letra de bi-set ("A:", "B:") na linha ou no nome de cima → faz parte do bloco
+    const temLetraBiset =
+      /^\s*(?:\d+\s*[.)º°-]|[-–—•*]+)?\s*[A-E]\s*[:)]/.test(linha) ||
+      /^[A-E]\s*[:)]/.test(nome);
+    if (superset && !temLetraBiset) fecharSuperset(); // exercício comum encerra o bloco
     nome = nome.replace(/^[A-E]\s*[:)]\s*/, "").trim();
     if (!nome) nome = "Exercício sem nome";
-    if (temDropset && !/drop/i.test(nome)) nome += " (+ dropset)";
+    const observacoes = [];
+    if (temDropset)
+      observacoes.push(dropset ? `+${dropset[1]} dropset` : "dropset");
+    if (ateFalha) observacoes.push("até a falha");
 
     dias[letraAtual].push({
       nome,
@@ -214,8 +276,15 @@ export function parsearTreinoTexto(texto) {
       carga: matchCarga ? Number(matchCarga[1].replace(",", ".")) : 0,
       descanso_segundos: matchDescanso ? Number(matchDescanso[1]) : 90,
       equipamento: "maquina",
+      observacao: observacoes.join(" · "),
+      superset: superset && temLetraBiset ? superset : null,
+      _descansoExplicito: !!matchDescanso,
     });
   });
+  fecharSuperset();
+  Object.values(dias)
+    .flat()
+    .forEach((e) => delete e._descansoExplicito);
 
   return dias;
 }
