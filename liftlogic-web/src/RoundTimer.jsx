@@ -16,11 +16,14 @@ import {
   X,
   Minus,
   Plus,
+  Volume2,
+  VolumeX,
 } from "lucide-react";
 import "./RoundTimer.css";
 
 const CONFIG_STORAGE_KEY = "df_roundtimer_config";
 const PREPARO_STORAGE_KEY = "df_roundtimer_preparo";
+const VOZ_STORAGE_KEY = "df_roundtimer_voz";
 const MET_MUAY_THAI = 10.0;
 
 const CONFIG_PADRAO = {
@@ -184,6 +187,15 @@ export default function RoundTimer({ user }) {
       : 5;
   });
   const [mode, setMode] = useState("training");
+  // Voz anunciando os rounds ("Round 2", "Round final", "Descanso"...)
+  const [voz, setVoz] = useState(
+    () => localStorage.getItem(VOZ_STORAGE_KEY) !== "false",
+  );
+  const alternarVoz = () => {
+    const nova = !voz;
+    localStorage.setItem(VOZ_STORAGE_KEY, String(nova));
+    setVoz(nova);
+  };
   const [showConfig, setShowConfig] = useState(false);
 
   const {
@@ -195,7 +207,7 @@ export default function RoundTimer({ user }) {
     iniciarOuPausar,
     pular,
     reset,
-  } = useRoundTimer(config, mode, { preparo });
+  } = useRoundTimer(config, mode, { preparo, voz });
 
   // Trava o scroll da página com o modal aberto
   useEffect(() => {
@@ -279,6 +291,15 @@ export default function RoundTimer({ user }) {
             <Swords size={14} /> Sparring
           </button>
         </div>
+        <button
+          className={`rt-icone-btn ${voz ? "rt-voz-on" : ""}`}
+          onClick={alternarVoz}
+          aria-label={voz ? "Desligar voz" : "Ligar voz"}
+          title={voz ? "Voz ligada: anuncia os rounds" : "Voz desligada"}
+          style={{ marginLeft: "auto", marginRight: 8 }}
+        >
+          {voz ? <Volume2 size={20} /> : <VolumeX size={20} />}
+        </button>
         <button
           className="rt-icone-btn"
           onClick={() => setShowConfig(true)}

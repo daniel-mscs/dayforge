@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Capacitor } from "@capacitor/core";
 import { KeepAwake } from "@capacitor-community/keep-awake";
+import { TextToSpeech } from "@capacitor-community/text-to-speech";
 
 // ---------- Sons ----------
 function tocar(arquivo) {
@@ -29,6 +30,37 @@ function bipe(freq = 880, duracao = 0.12) {
   } catch {
     /* sem áudio */
   }
+}
+
+// ---------- Voz ----------
+// No app usa o TTS nativo; no navegador (ou se o nativo falhar), a voz do navegador.
+function falarNavegador(texto) {
+  try {
+    if (!("speechSynthesis" in window)) return;
+    const u = new SpeechSynthesisUtterance(texto);
+    u.lang = "pt-BR";
+    u.rate = 1.05;
+    window.speechSynthesis.cancel();
+    window.speechSynthesis.speak(u);
+  } catch {
+    /* sem voz */
+  }
+}
+function falar(texto) {
+  if (Capacitor.isNativePlatform()) {
+    TextToSpeech.stop()
+      .catch(() => {})
+      .finally(() =>
+        TextToSpeech.speak({
+          text: texto,
+          lang: "pt-BR",
+          rate: 1.05,
+          pitch: 1,
+          volume: 1,
+          category: "playback",
+        }).catch(() => falarNavegador(texto)),
+      );
+  } else falarNavegador(texto);
 }
 
 function vibrar(padrao) {
@@ -65,7 +97,7 @@ async function manterTelaAcesa(ligar) {
 // Fases: "parado" → "preparo" → "round" ⇄ "descanso" → "fim".
 // O tempo é calculado pelo horário de término da fase (não por "tiques"),
 // então não atrasa se o celular travar ou a aba ficar em segundo plano.
-export function useRoundTimer(config, mode, { preparo = 5 } = {}) {
+export function useRoundTimer(config, mode, { preparo = 5, voz = true } = {}) {
   const [fase, setFase] = useState("parado");
   const [round, setRound] = useState(1);
   const [restante, setRestante] = useState(config.round_duration);
@@ -81,10 +113,20 @@ export function useRoundTimer(config, mode, { preparo = 5 } = {}) {
   });
   const cfgRef = useRef(config);
   const modoRef = useRef(mode);
+  const vozRef = useRef(voz);
   useEffect(() => {
     cfgRef.current = config;
     modoRef.current = mode;
+    vozRef.current = voz;
   });
+  // Fala logo depois do sino, para não sobrepor
+  const anunciar = useCallback((texto, atraso = 650) => {
+    if (vozRef.current) setTimeout(() => falar(texto), atraso);
+  }, []);
+  const anunciarRound = useCallback(
+    (r) => anunciar(r >= cfgRef.current.rounds ? "Round final!" : `Round ${r}`),
+    [anunciar],
+  );
 
   const duracaoDa = (f) =>
     f === "preparo"
@@ -118,6 +160,7 @@ export function useRoundTimer(config, mode, { preparo = 5 } = {}) {
         tocarSino();
         vibrar([300]);
         entrarNaFase("round", 1, quando);
+        anunciarRound(1);
       } else if (s.fase === "round") {
         if (s.round >= cfg.rounds) {
           tocarSino();
@@ -126,21 +169,25 @@ export function useRoundTimer(config, mode, { preparo = 5 } = {}) {
           setFase("fim");
           setRestante(0);
           setRodando(false);
+          anunciar("Treino concluído. Bom trabalho!", 1200);
         } else if (cfg.rest_duration > 0) {
           tocarSino();
           vibrar([200, 100, 200]);
           entrarNaFase("descanso", s.round, quando);
+          anunciar("Descanso");
         } else {
           tocarSino();
           entrarNaFase("round", s.round + 1, quando);
+          anunciarRound(s.round);
         }
       } else if (s.fase === "descanso") {
         tocarSino();
         vibrar([300]);
         entrarNaFase("round", s.round + 1, quando);
+        anunciarRound(s.round);
       }
     },
-    [entrarNaFase],
+    [entrarNaFase, anunciar, anunciarRound],
   );
 
   // Relógio
@@ -167,6 +214,15 @@ export function useRoundTimer(config, mode, { preparo = 5 } = {}) {
         tocarAviso();
         vibrar([100, 80, 100]);
       }
+      if (
+        s.fase === "round" &&
+        seg === 10 &&
+        cfg.round_duration > 20 &&
+        s.avisoVoz10 !== s.round
+      ) {
+        s.avisoVoz10 = s.round;
+        anunciar("Dez segundos", 0);
+      }
       // 3-2-1 antes de começar cada round
       if (
         (s.fase === "preparo" || s.fase === "descanso") &&
@@ -179,7 +235,7 @@ export function useRoundTimer(config, mode, { preparo = 5 } = {}) {
       }
     }, 200);
     return () => clearInterval(id);
-  }, [rodando, avancar]);
+  }, [rodando, avancar, anunciar]);
 
   // Tela acesa durante o treino (rodando ou pausado no meio)
   const emTreino = fase !== "parado" && fase !== "fim";
@@ -198,10 +254,13 @@ export function useRoundTimer(config, mode, { preparo = 5 } = {}) {
     const s = ref.current;
     bipe(0, 0.001); // destrava o áudio no primeiro toque (iOS/Android)
     if (s.fase === "parado" || s.fase === "fim") {
-      if (preparo > 0) entrarNaFase("preparo", 1, Date.now());
-      else {
+      if (preparo > 0) {
+        entrarNaFase("preparo", 1, Date.now());
+        anunciar("Prepare-se", 0);
+      } else {
         tocarSino();
         entrarNaFase("round", 1, Date.now());
+        anunciarRound(1);
       }
       setRodando(true);
       return;
@@ -213,7 +272,7 @@ export function useRoundTimer(config, mode, { preparo = 5 } = {}) {
       s.fimEm = Date.now() + s.pausadoCom;
       setRodando(true);
     }
-  }, [rodando, preparo, entrarNaFase]);
+  }, [rodando, preparo, entrarNaFase, anunciar, anunciarRound]);
 
   const pular = useCallback(() => {
     const s = ref.current;
