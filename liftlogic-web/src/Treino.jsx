@@ -41,6 +41,13 @@ import { CATALOGO_GIFS } from "./lib/catalogoGifs";
 import { nomeBonitoGif } from "./lib/nomesGif";
 import MidiaExercicio from "./MidiaExercicio";
 import {
+  TECNICAS,
+  OPCOES_TECNICA,
+  tecnicaDoExercicio,
+  observacaoSemTecnica,
+  gravarComTecnica,
+} from "./lib/tecnicas";
+import {
   ROTINAS_MOBILIDADE,
   tempoEstimadoMin,
   tipoRotina,
@@ -111,6 +118,31 @@ const IMPORTS_TELAS = {
   Alunos: () => import("./Alunos"),
   BibliotecaGifs: () => import("./BibliotecaGifs"),
 };
+
+// Escolha da técnica avançada (drop-set, rest-pause...) com a explicação
+function SeletorTecnica({ valor, onChange }) {
+  const t = TECNICAS[valor];
+  return (
+    <div>
+      <label style={{ fontSize: 11, color: "#64748b", marginBottom: 4 }}>
+        Técnica
+      </label>
+      <select value={valor || ""} onChange={(e) => onChange(e.target.value)}>
+        {OPCOES_TECNICA.map(([id, nome]) => (
+          <option key={id} value={id}>
+            {id ? `${TECNICAS[id].emoji} ${nome}` : nome}
+          </option>
+        ))}
+      </select>
+      {t && (
+        <div style={{ fontSize: 11, color: t.cor, marginTop: 4 }}>
+          {t.dica}
+          {t.quando === "ultima" ? " (na última série)" : ""}
+        </div>
+      )}
+    </div>
+  );
+}
 
 function TelaCarregando() {
   return (
@@ -401,6 +433,19 @@ function ExercicioCard({
             <div style={{ fontSize: 11, color: "#22d3ee", marginBottom: 4 }}>
               🔥 {ex.aquecimento_series} série
               {ex.aquecimento_series > 1 ? "s" : ""} de aquecimento
+            </div>
+          )}
+          {TECNICAS[tecnicaDoExercicio(ex)] && (
+            <div
+              style={{
+                fontSize: 11,
+                fontWeight: 700,
+                color: TECNICAS[tecnicaDoExercicio(ex)].cor,
+                marginBottom: 4,
+              }}
+            >
+              {TECNICAS[tecnicaDoExercicio(ex)].emoji}{" "}
+              {TECNICAS[tecnicaDoExercicio(ex)].nome}
             </div>
           )}
           {ex.observacao && (
@@ -702,6 +747,7 @@ function Treino({ logout, user, abrirPerfil, onAbrirPerfilConcluido }) {
     reps_por_serie: [],
     carga_variam: false,
     carga_por_serie: [],
+    tecnica: "",
   });
   const [sugestoesExercicio, setSugestoesExercicio] = useState([]);
   const [mostrarSugestoes, setMostrarSugestoes] = useState(false);
@@ -1695,23 +1741,27 @@ function Treino({ logout, user, abrirPerfil, onAbrirPerfilConcluido }) {
     const cargaPorSerieFinal = novoExercicio.carga_variam
       ? (novoExercicio.carga_por_serie || []).map((c) => Number(c) || 0)
       : null;
-    const { error } = await supabase.from("exercicio").insert([
-      {
-        nome: novoExercicio.nome,
-        grupo_muscular: novoExercicio.grupo_muscular,
-        series: Number(novoExercicio.series),
-        repeticoes: Number(novoExercicio.repeticoes),
-        reps_por_serie: repsPorSerieFinal,
-        carga: Number(novoExercicio.carga),
-        carga_por_serie: cargaPorSerieFinal,
-        treino: treinoAtivo,
-        user_id: user.id,
-        ordem: exerciciosFiltrados.length,
-        equipamento: novoExercicio.equipamento,
-        descanso_segundos: Number(novoExercicio.descanso_segundos) || 90,
-        gif_url: novoExercicio.gif_url || null,
-      },
-    ]);
+    const { error } = await gravarComTecnica(
+      (d) => supabase.from("exercicio").insert(d),
+      [
+        {
+          nome: novoExercicio.nome,
+          grupo_muscular: novoExercicio.grupo_muscular,
+          series: Number(novoExercicio.series),
+          repeticoes: Number(novoExercicio.repeticoes),
+          reps_por_serie: repsPorSerieFinal,
+          carga: Number(novoExercicio.carga),
+          carga_por_serie: cargaPorSerieFinal,
+          treino: treinoAtivo,
+          user_id: user.id,
+          ordem: exerciciosFiltrados.length,
+          equipamento: novoExercicio.equipamento,
+          descanso_segundos: Number(novoExercicio.descanso_segundos) || 90,
+          gif_url: novoExercicio.gif_url || null,
+          ...(novoExercicio.tecnica ? { tecnica: novoExercicio.tecnica } : {}),
+        },
+      ],
+    );
     if (error) toast(error.message, "error");
     else {
       buscarExercicios();
@@ -1728,6 +1778,7 @@ function Treino({ logout, user, abrirPerfil, onAbrirPerfilConcluido }) {
         reps_por_serie: [],
         carga_variam: false,
         carga_por_serie: [],
+        tecnica: "",
       });
       nomeExercicioRef.current?.focus();
     }
@@ -1876,6 +1927,7 @@ function Treino({ logout, user, abrirPerfil, onAbrirPerfilConcluido }) {
         descanso_segundos: ex.descanso_segundos,
         observacao: ex.observacao,
         aquecimento_series: ex.aquecimento_series,
+        ...(ex.tecnica ? { tecnica: ex.tecnica } : {}),
       },
     ]);
     if (error) toast(error.message, "error");
@@ -2885,6 +2937,10 @@ function Treino({ logout, user, abrirPerfil, onAbrirPerfilConcluido }) {
                   })
                 }
               />
+              <SeletorTecnica
+                valor={modalEditEx.tecnica}
+                onChange={(v) => setModalEditEx({ ...modalEditEx, tecnica: v })}
+              />
               <div>
                 <label
                   style={{ fontSize: 11, color: "#64748b", marginBottom: 4 }}
@@ -3206,9 +3262,16 @@ function Treino({ logout, user, abrirPerfil, onAbrirPerfilConcluido }) {
                         (c) => Number(c) || 0,
                       )
                     : null;
-                  const { error } = await supabase
-                    .from("exercicio")
-                    .update({
+                  const trocouTecnica =
+                    modalEditEx.tecnica !== modalEditEx.tecnicaOriginal;
+                  const { error } = await gravarComTecnica(
+                    (d) =>
+                      supabase
+                        .from("exercicio")
+                        .update(d)
+                        .eq("id", modalEditEx.id)
+                        .eq("user_id", user.id),
+                    {
                       nome: modalEditEx.nome,
                       grupo_muscular: modalEditEx.grupo_muscular,
                       equipamento: modalEditEx.equipamento,
@@ -3219,12 +3282,15 @@ function Treino({ logout, user, abrirPerfil, onAbrirPerfilConcluido }) {
                       carga_por_serie: cargaPorSerieFinal,
                       descanso_segundos:
                         Number(modalEditEx.descanso_segundos) || 90,
-                      observacao: modalEditEx.observacao || null,
+                      observacao:
+                        (trocouTecnica
+                          ? observacaoSemTecnica(modalEditEx.observacao)
+                          : modalEditEx.observacao) || null,
                       aquecimento_series:
                         Number(modalEditEx.aquecimento_series) || 0,
-                    })
-                    .eq("id", modalEditEx.id)
-                    .eq("user_id", user.id);
+                      tecnica: modalEditEx.tecnica || null,
+                    },
+                  );
                   if (error) toast(error.message, "error");
                   else {
                     buscarExercicios();
@@ -5017,6 +5083,12 @@ Puxada frontal 4x10
                         }
                         required
                       />
+                      <SeletorTecnica
+                        valor={novoExercicio.tecnica}
+                        onChange={(v) =>
+                          setNovoExercicio({ ...novoExercicio, tecnica: v })
+                        }
+                      />
                       <div className="sexo-selector">
                         {[
                           { val: "halter", label: "Halter" },
@@ -5364,6 +5436,8 @@ Puxada frontal 4x10
                             onEditar={(ex) =>
                               setModalEditEx({
                                 ...ex,
+                                tecnica: tecnicaDoExercicio(ex),
+                                tecnicaOriginal: tecnicaDoExercicio(ex),
                                 descanso_segundos: ex.descanso_segundos || 90,
                                 reps_variam: !!(
                                   ex.reps_por_serie &&
