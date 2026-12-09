@@ -1414,9 +1414,9 @@ function Treino({ logout, user, abrirPerfil, onAbrirPerfilConcluido }) {
       );
     }, 0);
     const concluídosCount = Object.values(concluidos).filter(Boolean).length;
-    const kcal = perfil.peso
-      ? Math.round(5.0 * Number(perfil.peso) * (tempoTotal / 3600))
-      : null;
+    // Começa em "moderado" (MET 5); o resumo pergunta como foi e recalcula
+    const pesoKg = Number(perfil.peso) || null;
+    const kcal = pesoKg ? Math.round(5.0 * pesoKg * (tempoTotal / 3600)) : null;
     const maisHeavy = naoPulados.reduce(
       (max, ex) => (Number(ex.carga) > Number(max?.carga || 0) ? ex : max),
       null,
@@ -1427,83 +1427,83 @@ function Treino({ logout, user, abrirPerfil, onAbrirPerfilConcluido }) {
       total: naoPulados.length,
       puladosCount: filtrados.length - naoPulados.length,
       kcal,
+      pesoKg,
+      intensidade: "moderado",
       maisHeavy,
       treinoIniciado,
     });
   };
 
+  // Finalizar: só 2 consultas (em paralelo) antes de fechar o resumo; o resto
+  // (histórico de carga, recarregar histórico, XP) roda em segundo plano.
   const confirmarFinalizarTreino = async () => {
     if (salvandoTreino) return;
     setSalvandoTreino(true);
     const treinoIniciado =
-      localStorage.getItem(TREINO_ATIVO_KEY) || treinoAtivo;
-    localStorage.removeItem(TREINO_START_KEY);
-    localStorage.removeItem(TREINO_ATIVO_KEY);
+      modalResumo?.treinoIniciado ||
+      localStorage.getItem(TREINO_ATIVO_KEY) ||
+      treinoAtivo;
     const filtrados = exercicios.filter((ex) => ex.treino === treinoIniciado);
-    const volumeTotal = filtrados.reduce(
-      (acc, ex) =>
-        acc +
-        Number(ex.series || 0) *
-          Number(ex.repeticoes || 0) *
-          Number(ex.carga || 0),
-      0,
-    );
-    const { data, error } = await supabase
-      .from("treinos_finalizados")
-      .insert([
-        {
-          treino: treinoIniciado,
-          tempo_segundos: tempoTotal,
-          volume_total: volumeTotal,
-          kcal: modalResumo.kcal || 0,
-          user_id: user.id,
-        },
-      ])
-      .select();
-    if (error) {
-      toast("Erro ao salvar: " + error.message, "error");
+    const naoPulados = filtrados.filter((ex) => !pulados[ex.id]);
+    // Mesmo volume mostrado no resumo (sem exercícios pulados/aquecimento)
+    const volumeTotal = Math.round(modalResumo?.volumeTotal ?? 0);
+    const cargaEfetiva = (ex) =>
+      ex.carga_por_serie && ex.carga_por_serie.length > 0
+        ? Math.max(...ex.carga_por_serie.map(Number))
+        : Number(ex.carga || 0);
+    const nomesExercicios = naoPulados.map((ex) => ex.nome);
+
+    const [salvo, anteriores] = await Promise.all([
+      supabase
+        .from("treinos_finalizados")
+        .insert([
+          {
+            treino: treinoIniciado,
+            tempo_segundos: tempoTotal,
+            volume_total: volumeTotal,
+            kcal: modalResumo?.kcal || 0,
+            user_id: user.id,
+          },
+        ])
+        .select(),
+      nomesExercicios.length
+        ? supabase
+            .from("historico_carga")
+            .select("exercicio_nome, carga")
+            .eq("user_id", user.id)
+            .in("exercicio_nome", nomesExercicios)
+        : Promise.resolve({ data: [] }),
+    ]);
+    if (salvo.error) {
+      // Não perde o treino: continua em andamento para tentar de novo
+      toast("Erro ao salvar o treino: " + salvo.error.message, "error", 6000);
+      setSalvandoTreino(false);
       return;
     }
-    const nomesExercicios = filtrados.map((ex) => ex.nome);
-    const { data: recordesAnteriores } = await supabase
-      .from("historico_carga")
-      .select("exercicio_nome, carga")
-      .eq("user_id", user.id)
-      .in(
-        "exercicio_nome",
-        nomesExercicios.length > 0 ? nomesExercicios : [""],
-      );
+    // Só agora (salvo com sucesso) apaga o treino em andamento do aparelho
+    localStorage.removeItem(TREINO_START_KEY);
+    localStorage.removeItem(TREINO_ATIVO_KEY);
 
     const maximosAnteriores = {};
-    (recordesAnteriores || []).forEach((r) => {
+    (anteriores.data || []).forEach((r) => {
       const atual = maximosAnteriores[r.exercicio_nome] || 0;
       if (Number(r.carga) > atual)
         maximosAnteriores[r.exercicio_nome] = Number(r.carga);
     });
-
     const novosRecordesDetectados = [];
-    filtrados.forEach((ex) => {
-      const cargaEfetiva =
-        ex.carga_por_serie && ex.carga_por_serie.length > 0
-          ? Math.max(...ex.carga_por_serie)
-          : Number(ex.carga || 0);
+    naoPulados.forEach((ex) => {
       const recordeAnterior = maximosAnteriores[ex.nome];
-      if (recordeAnterior && cargaEfetiva > recordeAnterior) {
+      const cargaNova = cargaEfetiva(ex);
+      if (recordeAnterior && cargaNova > recordeAnterior) {
         novosRecordesDetectados.push({
           nome: ex.nome,
-          cargaNova: cargaEfetiva,
+          cargaNova,
           cargaAntiga: recordeAnterior,
         });
       }
     });
 
-    const registrosCarga = filtrados.map((ex) => ({
-      user_id: user.id,
-      exercicio_nome: ex.nome,
-      carga: Number(ex.carga),
-      treino: treinoAtivo,
-    }));
-    await supabase.from("historico_carga").insert(registrosCarga);
+    // Tela: fecha e comemora na hora
     setModalResumo(null);
     setTreinando(false);
     setTempoTotal(0);
@@ -1511,10 +1511,27 @@ function Treino({ logout, user, abrirPerfil, onAbrirPerfilConcluido }) {
     setConcluidos({});
     setPulados({});
     setSeriesFeitas({});
-    await buscarHistorico();
     setSalvandoTreino(false);
-    await ganharXP(user.id, "treino_finalizado");
     setNovosRecordes(novosRecordesDetectados);
+
+    // Segundo plano
+    supabase
+      .from("historico_carga")
+      .insert(
+        naoPulados.map((ex) => ({
+          user_id: user.id,
+          exercicio_nome: ex.nome,
+          carga: cargaEfetiva(ex),
+          treino: treinoIniciado,
+        })),
+      )
+      .then(
+        ({ error }) =>
+          error && console.error("historico_carga:", error.message),
+      );
+    buscarHistorico();
+    ganharXP(user.id, "treino_finalizado").catch(() => {});
+
     const mensagens = [
       "Mais um tijolo na forja. Continue assim! 💪",
       "Sem desculpas, só resultado. Você mandou bem! 🔥",
@@ -1686,6 +1703,44 @@ function Treino({ logout, user, abrirPerfil, onAbrirPerfilConcluido }) {
       .eq("user_id", user.id);
     if (error) toast(error.message, "error");
     else buscarExercicios();
+  };
+
+  // Treino guiado: alterar a carga já salva no exercício (vale pros próximos
+  // treinos). Na tela muda na hora; no banco grava ~0,7s depois do último toque.
+  const timersCarga = useRef({});
+  const alterarCargaExercicio = (exId, novaCarga, serieIdx = null) => {
+    const valor = Math.max(0, Math.round(Number(novaCarga) * 100) / 100 || 0);
+    let alteracao = null;
+    setExercicios((prev) =>
+      prev.map((e) => {
+        if (e.id !== exId) return e;
+        const piramide =
+          Array.isArray(e.carga_por_serie) && e.carga_por_serie.length > 0;
+        if (
+          piramide &&
+          serieIdx !== null &&
+          serieIdx < e.carga_por_serie.length
+        ) {
+          const lista = [...e.carga_por_serie];
+          lista[serieIdx] = valor;
+          alteracao = { carga_por_serie: lista };
+        } else {
+          alteracao = { carga: valor };
+        }
+        return { ...e, ...alteracao };
+      }),
+    );
+    clearTimeout(timersCarga.current[exId]);
+    timersCarga.current[exId] = setTimeout(async () => {
+      if (!alteracao) return;
+      const { error } = await supabase
+        .from("exercicio")
+        .update(alteracao)
+        .eq("id", exId)
+        .eq("user_id", user.id);
+      if (error)
+        toast("Não foi possível salvar a carga: " + error.message, "error");
+    }, 700);
   };
 
   const toggleConcluido = (id) => {
@@ -2316,11 +2371,12 @@ function Treino({ logout, user, abrirPerfil, onAbrirPerfilConcluido }) {
           setSeriesFeitas={setSeriesFeitas}
           setConcluidos={setConcluidos}
           onFechar={fecharModalDescanso}
+          onAlterarCarga={alterarCargaExercicio}
         />
       )}
 
       {/* ── Card flutuante (exercício minimizado) ── */}
-      {modalDescanso && modalMinimizado && (
+      {modalDescanso && modalMinimizado && !modalResumo && (
         <div
           onClick={() => setModalMinimizado(false)}
           style={{
@@ -4262,6 +4318,7 @@ Puxada frontal 4x10
           timerRef={timerRef}
           setTempoTotal={setTempoTotal}
           formatarTempo={formatarTempo}
+          salvandoTreino={salvandoTreino}
         />
       )}
       <BottomNav
