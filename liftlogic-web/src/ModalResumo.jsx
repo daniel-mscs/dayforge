@@ -8,6 +8,7 @@ import {
   ResponsiveContainer,
   CartesianGrid,
 } from "recharts";
+import { INTENSIDADES, kcalDoTreino } from "./lib/intensidade";
 
 export default function ModalResumo({
   modalResumo,
@@ -21,8 +22,21 @@ export default function ModalResumo({
   timerRef,
   setTempoTotal,
   formatarTempo,
+  salvandoTreino = false,
 }) {
   if (!modalResumo) return null;
+
+  const intensidade = modalResumo.intensidade || "moderado";
+  const escolherIntensidade = (op) =>
+    setModalResumo((m) =>
+      m
+        ? {
+            ...m,
+            intensidade: op.id,
+            kcal: kcalDoTreino(op.met, m.pesoKg, tempoTotal),
+          }
+        : m,
+    );
 
   const filtrados = exercicios.filter(
     (ex) => ex.treino === (modalResumo.treinoIniciado || treinoAtivo),
@@ -61,8 +75,93 @@ export default function ModalResumo({
           🏁 Treino {modalResumo.treinoIniciado || treinoAtivo} Concluído!
         </h2>
 
+        {/* Como foi o treino? → define as kcal */}
+        <div style={{ marginBottom: 16 }}>
+          <div
+            style={{
+              fontSize: 13,
+              fontWeight: 800,
+              color: "#e2e8f0",
+              marginBottom: 8,
+              textAlign: "center",
+            }}
+          >
+            Como foi seu treino?
+          </div>
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(3, 1fr)",
+              gap: 8,
+            }}
+          >
+            {INTENSIDADES.map((op) => {
+              const ativa = intensidade === op.id;
+              const kcalOp = kcalDoTreino(
+                op.met,
+                modalResumo.pesoKg,
+                tempoTotal,
+              );
+              return (
+                <button
+                  key={op.id}
+                  type="button"
+                  onClick={() => escolherIntensidade(op)}
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    alignItems: "center",
+                    gap: 2,
+                    padding: "10px 4px",
+                    borderRadius: 14,
+                    cursor: "pointer",
+                    background: ativa
+                      ? `${op.cor}26`
+                      : "rgba(255,255,255,0.03)",
+                    border: `1.5px solid ${ativa ? op.cor : "rgba(255,255,255,0.08)"}`,
+                    color: ativa ? "#f8fafc" : "#94a3b8",
+                    transition: "all 0.15s",
+                  }}
+                >
+                  <span style={{ fontSize: 24 }}>{op.emoji}</span>
+                  <strong style={{ fontSize: 13 }}>{op.nome}</strong>
+                  <span
+                    style={{ fontSize: 10, color: "#64748b", lineHeight: 1.2 }}
+                  >
+                    {op.sub}
+                  </span>
+                  {kcalOp > 0 && (
+                    <span
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 800,
+                        color: ativa ? op.cor : "#64748b",
+                        marginTop: 2,
+                      }}
+                    >
+                      {kcalOp} kcal
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          {!modalResumo.pesoKg && (
+            <div
+              style={{
+                fontSize: 11,
+                color: "#f59e0b",
+                marginTop: 6,
+                textAlign: "center",
+              }}
+            >
+              Cadastre seu peso no Perfil para calcular as kcal.
+            </div>
+          )}
+        </div>
+
         {/* Stats principais */}
-        <div className="stats-grid" style={{ marginBottom: 16 }}>
+        <div className="stats-grid" style={{ marginTop: 0, marginBottom: 16 }}>
           <div className="stat-card">
             <span>TEMPO</span>
             <strong>{formatarTempo(tempoTotal)}</strong>
@@ -249,8 +348,10 @@ export default function ModalResumo({
           <button
             className="btn-stop-workout"
             onClick={confirmarFinalizarTreino}
+            disabled={salvandoTreino}
+            style={salvandoTreino ? { opacity: 0.7 } : undefined}
           >
-            💾 Salvar Treino
+            {salvandoTreino ? "Salvando..." : "💾 Salvar Treino"}
           </button>
           <button
             className="btn-cancel-rest"

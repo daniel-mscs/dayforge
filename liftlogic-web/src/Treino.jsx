@@ -1,4 +1,11 @@
-import React, { useState, useEffect, useRef, lazy, Suspense } from "react";
+import React, {
+  useState,
+  useEffect,
+  useRef,
+  useMemo,
+  lazy,
+  Suspense,
+} from "react";
 import { supabase } from "./lib/supabase";
 import { TextToSpeech } from "@capacitor-community/text-to-speech";
 import ModalDescanso from "./ModalDescanso";
@@ -29,7 +36,10 @@ import Dieta from "./Dieta";
 import BottomNav from "./BottomNav";
 import { definirTipoConta } from "./lib/profissional";
 import { ganharXP } from "./lib/rpg";
-import { acharGif, rankearGifs, buscarGifs } from "./lib/gifs";
+import { acharGif, rankearGifs, buscarGifs, normalizar } from "./lib/gifs";
+import { CATALOGO_GIFS } from "./lib/catalogoGifs";
+import { nomeBonitoGif } from "./lib/nomesGif";
+import MidiaExercicio from "./MidiaExercicio";
 import {
   ROTINAS_MOBILIDADE,
   tempoEstimadoMin,
@@ -99,6 +109,7 @@ const IMPORTS_TELAS = {
   TreinoStats: () => import("./TreinoStats"),
   PerfilTab: () => import("./PerfilTab"),
   Alunos: () => import("./Alunos"),
+  BibliotecaGifs: () => import("./BibliotecaGifs"),
 };
 
 function TelaCarregando() {
@@ -128,6 +139,7 @@ function telaSobDemanda(nome) {
 }
 
 const ModalResumo = telaSobDemanda("ModalResumo");
+const BibliotecaGifs = telaSobDemanda("BibliotecaGifs");
 const Rotina = telaSobDemanda("Rotina");
 const Planos = telaSobDemanda("Planos");
 const Foco = telaSobDemanda("Foco");
@@ -696,6 +708,8 @@ function Treino({ logout, user, abrirPerfil, onAbrirPerfilConcluido }) {
   const [exerciciosPreset, setExerciciosPreset] = useState([]);
   const [gifsBanco, setGifsBanco] = useState([]);
   const [modalGif, setModalGif] = useState(null);
+  // Biblioteca: null | { modo: "novo" } | { modo: "trocar", ex }
+  const [biblioteca, setBiblioteca] = useState(null);
   const [buscaGif, setBuscaGif] = useState("");
 
   const sensors = useSensors(
@@ -936,7 +950,8 @@ function Treino({ logout, user, abrirPerfil, onAbrirPerfilConcluido }) {
           setGifsBanco(
             (data || []).map((g) => ({
               ...g,
-              nome: g.nome_exibicao || g.nome,
+              nome: g.nome_exibicao || nomeBonitoGif(g.nome) || g.nome,
+              grupo: GRUPO_DO_GIF[g.grupo] || g.grupo,
             })),
           );
       });
@@ -1414,9 +1429,9 @@ function Treino({ logout, user, abrirPerfil, onAbrirPerfilConcluido }) {
       );
     }, 0);
     const concluídosCount = Object.values(concluidos).filter(Boolean).length;
-    const kcal = perfil.peso
-      ? Math.round(5.0 * Number(perfil.peso) * (tempoTotal / 3600))
-      : null;
+    // Começa em "moderado" (MET 5); o resumo pergunta como foi e recalcula
+    const pesoKg = Number(perfil.peso) || null;
+    const kcal = pesoKg ? Math.round(5.0 * pesoKg * (tempoTotal / 3600)) : null;
     const maisHeavy = naoPulados.reduce(
       (max, ex) => (Number(ex.carga) > Number(max?.carga || 0) ? ex : max),
       null,
@@ -1427,83 +1442,83 @@ function Treino({ logout, user, abrirPerfil, onAbrirPerfilConcluido }) {
       total: naoPulados.length,
       puladosCount: filtrados.length - naoPulados.length,
       kcal,
+      pesoKg,
+      intensidade: "moderado",
       maisHeavy,
       treinoIniciado,
     });
   };
 
+  // Finalizar: só 2 consultas (em paralelo) antes de fechar o resumo; o resto
+  // (histórico de carga, recarregar histórico, XP) roda em segundo plano.
   const confirmarFinalizarTreino = async () => {
     if (salvandoTreino) return;
     setSalvandoTreino(true);
     const treinoIniciado =
-      localStorage.getItem(TREINO_ATIVO_KEY) || treinoAtivo;
-    localStorage.removeItem(TREINO_START_KEY);
-    localStorage.removeItem(TREINO_ATIVO_KEY);
+      modalResumo?.treinoIniciado ||
+      localStorage.getItem(TREINO_ATIVO_KEY) ||
+      treinoAtivo;
     const filtrados = exercicios.filter((ex) => ex.treino === treinoIniciado);
-    const volumeTotal = filtrados.reduce(
-      (acc, ex) =>
-        acc +
-        Number(ex.series || 0) *
-          Number(ex.repeticoes || 0) *
-          Number(ex.carga || 0),
-      0,
-    );
-    const { data, error } = await supabase
-      .from("treinos_finalizados")
-      .insert([
-        {
-          treino: treinoIniciado,
-          tempo_segundos: tempoTotal,
-          volume_total: volumeTotal,
-          kcal: modalResumo.kcal || 0,
-          user_id: user.id,
-        },
-      ])
-      .select();
-    if (error) {
-      toast("Erro ao salvar: " + error.message, "error");
+    const naoPulados = filtrados.filter((ex) => !pulados[ex.id]);
+    // Mesmo volume mostrado no resumo (sem exercícios pulados/aquecimento)
+    const volumeTotal = Math.round(modalResumo?.volumeTotal ?? 0);
+    const cargaEfetiva = (ex) =>
+      ex.carga_por_serie && ex.carga_por_serie.length > 0
+        ? Math.max(...ex.carga_por_serie.map(Number))
+        : Number(ex.carga || 0);
+    const nomesExercicios = naoPulados.map((ex) => ex.nome);
+
+    const [salvo, anteriores] = await Promise.all([
+      supabase
+        .from("treinos_finalizados")
+        .insert([
+          {
+            treino: treinoIniciado,
+            tempo_segundos: tempoTotal,
+            volume_total: volumeTotal,
+            kcal: modalResumo?.kcal || 0,
+            user_id: user.id,
+          },
+        ])
+        .select(),
+      nomesExercicios.length
+        ? supabase
+            .from("historico_carga")
+            .select("exercicio_nome, carga")
+            .eq("user_id", user.id)
+            .in("exercicio_nome", nomesExercicios)
+        : Promise.resolve({ data: [] }),
+    ]);
+    if (salvo.error) {
+      // Não perde o treino: continua em andamento para tentar de novo
+      toast("Erro ao salvar o treino: " + salvo.error.message, "error", 6000);
+      setSalvandoTreino(false);
       return;
     }
-    const nomesExercicios = filtrados.map((ex) => ex.nome);
-    const { data: recordesAnteriores } = await supabase
-      .from("historico_carga")
-      .select("exercicio_nome, carga")
-      .eq("user_id", user.id)
-      .in(
-        "exercicio_nome",
-        nomesExercicios.length > 0 ? nomesExercicios : [""],
-      );
+    // Só agora (salvo com sucesso) apaga o treino em andamento do aparelho
+    localStorage.removeItem(TREINO_START_KEY);
+    localStorage.removeItem(TREINO_ATIVO_KEY);
 
     const maximosAnteriores = {};
-    (recordesAnteriores || []).forEach((r) => {
+    (anteriores.data || []).forEach((r) => {
       const atual = maximosAnteriores[r.exercicio_nome] || 0;
       if (Number(r.carga) > atual)
         maximosAnteriores[r.exercicio_nome] = Number(r.carga);
     });
-
     const novosRecordesDetectados = [];
-    filtrados.forEach((ex) => {
-      const cargaEfetiva =
-        ex.carga_por_serie && ex.carga_por_serie.length > 0
-          ? Math.max(...ex.carga_por_serie)
-          : Number(ex.carga || 0);
+    naoPulados.forEach((ex) => {
       const recordeAnterior = maximosAnteriores[ex.nome];
-      if (recordeAnterior && cargaEfetiva > recordeAnterior) {
+      const cargaNova = cargaEfetiva(ex);
+      if (recordeAnterior && cargaNova > recordeAnterior) {
         novosRecordesDetectados.push({
           nome: ex.nome,
-          cargaNova: cargaEfetiva,
+          cargaNova,
           cargaAntiga: recordeAnterior,
         });
       }
     });
 
-    const registrosCarga = filtrados.map((ex) => ({
-      user_id: user.id,
-      exercicio_nome: ex.nome,
-      carga: Number(ex.carga),
-      treino: treinoAtivo,
-    }));
-    await supabase.from("historico_carga").insert(registrosCarga);
+    // Tela: fecha e comemora na hora
     setModalResumo(null);
     setTreinando(false);
     setTempoTotal(0);
@@ -1511,10 +1526,27 @@ function Treino({ logout, user, abrirPerfil, onAbrirPerfilConcluido }) {
     setConcluidos({});
     setPulados({});
     setSeriesFeitas({});
-    await buscarHistorico();
     setSalvandoTreino(false);
-    await ganharXP(user.id, "treino_finalizado");
     setNovosRecordes(novosRecordesDetectados);
+
+    // Segundo plano
+    supabase
+      .from("historico_carga")
+      .insert(
+        naoPulados.map((ex) => ({
+          user_id: user.id,
+          exercicio_nome: ex.nome,
+          carga: cargaEfetiva(ex),
+          treino: treinoIniciado,
+        })),
+      )
+      .then(
+        ({ error }) =>
+          error && console.error("historico_carga:", error.message),
+      );
+    buscarHistorico();
+    ganharXP(user.id, "treino_finalizado").catch(() => {});
+
     const mensagens = [
       "Mais um tijolo na forja. Continue assim! 💪",
       "Sem desculpas, só resultado. Você mandou bem! 🔥",
@@ -1532,11 +1564,48 @@ function Treino({ logout, user, abrirPerfil, onAbrirPerfilConcluido }) {
     setTimeout(() => setCelebrando(false), 3500);
   };
 
+  // Todos os GIFs: os modelos animados da biblioteca + os do banco que não
+  // repetem um modelo (mesmo nome).
+  const todasGifs = useMemo(() => {
+    const nomes = new Set(CATALOGO_GIFS.map((g) => normalizar(g.nome)));
+    return [
+      ...CATALOGO_GIFS,
+      ...gifsBanco.filter((g) => g.url && !nomes.has(normalizar(g.nome))),
+    ];
+  }, [gifsBanco]);
+
   // GIF do exercício: o escolhido à mão (gif_url) ou o mais parecido pelo nome
   const gifDoExercicio = (ex) => {
     if (ex.gif_url) return { url: ex.gif_url, automatico: false };
-    const g = acharGif(ex.nome, gifsBanco);
+    const g = acharGif(ex.nome, todasGifs);
     return g ? { url: g.url, automatico: true, nome: g.nome } : null;
+  };
+
+  // Quantas vezes cada GIF aparece nos seus treinos (só com a biblioteca aberta)
+  const usadosGif = useMemo(() => {
+    if (!biblioteca) return null;
+    const m = new Map();
+    exercicios.forEach((ex) => {
+      const url = ex.gif_url || acharGif(ex.nome, todasGifs)?.url;
+      if (url) m.set(url, (m.get(url) || 0) + 1);
+    });
+    return m;
+  }, [biblioteca, exercicios, todasGifs]);
+
+  const escolherDaBiblioteca = (g) => {
+    if (biblioteca?.modo === "trocar") {
+      salvarGifExercicio(biblioteca.ex, g.url);
+    } else {
+      setNovoExercicio((n) => ({
+        ...n,
+        nome: g.nome,
+        grupo_muscular: g.grupo || n.grupo_muscular,
+        gif_url: g.url,
+      }));
+      setSugestoesExercicio([]);
+      setMostrarSugestoes(false);
+    }
+    setBiblioteca(null);
   };
 
   const salvarGifExercicio = async (ex, url) => {
@@ -1578,7 +1647,7 @@ function Treino({ logout, user, abrirPerfil, onAbrirPerfilConcluido }) {
         .replace(/[\u0300-\u036f]/g, "");
     const termo = normalizar(texto.trim());
     const palavras = termo.split(/\s+/).filter(Boolean);
-    const dosGifs = gifsBanco
+    const dosGifs = todasGifs
       .filter((g) => {
         const n = normalizar(g.nome);
         return palavras.every((p) => n.includes(p));
@@ -1686,6 +1755,44 @@ function Treino({ logout, user, abrirPerfil, onAbrirPerfilConcluido }) {
       .eq("user_id", user.id);
     if (error) toast(error.message, "error");
     else buscarExercicios();
+  };
+
+  // Treino guiado: alterar a carga já salva no exercício (vale pros próximos
+  // treinos). Na tela muda na hora; no banco grava ~0,7s depois do último toque.
+  const timersCarga = useRef({});
+  const alterarCargaExercicio = (exId, novaCarga, serieIdx = null) => {
+    const valor = Math.max(0, Math.round(Number(novaCarga) * 100) / 100 || 0);
+    let alteracao = null;
+    setExercicios((prev) =>
+      prev.map((e) => {
+        if (e.id !== exId) return e;
+        const piramide =
+          Array.isArray(e.carga_por_serie) && e.carga_por_serie.length > 0;
+        if (
+          piramide &&
+          serieIdx !== null &&
+          serieIdx < e.carga_por_serie.length
+        ) {
+          const lista = [...e.carga_por_serie];
+          lista[serieIdx] = valor;
+          alteracao = { carga_por_serie: lista };
+        } else {
+          alteracao = { carga: valor };
+        }
+        return { ...e, ...alteracao };
+      }),
+    );
+    clearTimeout(timersCarga.current[exId]);
+    timersCarga.current[exId] = setTimeout(async () => {
+      if (!alteracao) return;
+      const { error } = await supabase
+        .from("exercicio")
+        .update(alteracao)
+        .eq("id", exId)
+        .eq("user_id", user.id);
+      if (error)
+        toast("Não foi possível salvar a carga: " + error.message, "error");
+    }, 700);
   };
 
   const toggleConcluido = (id) => {
@@ -2316,11 +2423,12 @@ function Treino({ logout, user, abrirPerfil, onAbrirPerfilConcluido }) {
           setSeriesFeitas={setSeriesFeitas}
           setConcluidos={setConcluidos}
           onFechar={fecharModalDescanso}
+          onAlterarCarga={alterarCargaExercicio}
         />
       )}
 
       {/* ── Card flutuante (exercício minimizado) ── */}
-      {modalDescanso && modalMinimizado && (
+      {modalDescanso && modalMinimizado && !modalResumo && (
         <div
           onClick={() => setModalMinimizado(false)}
           style={{
@@ -2515,13 +2623,42 @@ function Treino({ logout, user, abrirPerfil, onAbrirPerfilConcluido }) {
         </div>
       )}
 
+      {biblioteca && (
+        <BibliotecaGifs
+          gifs={todasGifs}
+          usados={usadosGif}
+          nomeSugestao={
+            biblioteca.modo === "trocar"
+              ? biblioteca.ex.nome
+              : novoExercicio.nome || ""
+          }
+          selecionado={
+            biblioteca.modo === "trocar"
+              ? biblioteca.ex.gif_url
+              : novoExercicio.gif_url
+          }
+          titulo={
+            biblioteca.modo === "trocar"
+              ? `GIF de ${biblioteca.ex.nome}`
+              : "Biblioteca de exercícios"
+          }
+          textoBotao={
+            biblioteca.modo === "trocar"
+              ? "Usar este GIF"
+              : "Usar este exercício"
+          }
+          onEscolher={escolherDaBiblioteca}
+          onFechar={() => setBiblioteca(null)}
+        />
+      )}
+
       {/* ── Modal editar exercício ── */}
       {modalGif &&
         (() => {
           const atual = gifDoExercicio(modalGif.ex);
           const opcoes = buscaGif.trim()
-            ? buscarGifs(buscaGif, gifsBanco, 20)
-            : rankearGifs(modalGif.ex.nome, gifsBanco)
+            ? buscarGifs(buscaGif, todasGifs, 20)
+            : rankearGifs(modalGif.ex.nome, todasGifs)
                 .slice(0, 8)
                 .map((r) => r.gif);
           return (
@@ -2579,8 +2716,8 @@ function Treino({ logout, user, abrirPerfil, onAbrirPerfilConcluido }) {
                 </div>
                 {atual ? (
                   <>
-                    <img
-                      src={atual.url}
+                    <MidiaExercicio
+                      url={atual.url}
                       alt={modalGif.ex.nome}
                       style={{
                         width: "100%",
@@ -2604,6 +2741,28 @@ function Treino({ logout, user, abrirPerfil, onAbrirPerfilConcluido }) {
                     Não achei um GIF parecido. Busca abaixo.
                   </div>
                 )}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBiblioteca({ modo: "trocar", ex: modalGif.ex });
+                    setModalGif(null);
+                    setBuscaGif("");
+                  }}
+                  style={{
+                    marginTop: 12,
+                    width: "100%",
+                    background: "#6366f11f",
+                    border: "1px solid #6366f155",
+                    color: "#c7d2fe",
+                    borderRadius: 10,
+                    padding: "11px 12px",
+                    fontWeight: 700,
+                    fontSize: 13,
+                    cursor: "pointer",
+                  }}
+                >
+                  📚 Ver todos os exercícios animados
+                </button>
                 <input
                   placeholder="Buscar outro GIF (ex: supino inclinado)"
                   value={buscaGif}
@@ -4262,6 +4421,7 @@ Puxada frontal 4x10
           timerRef={timerRef}
           setTempoTotal={setTempoTotal}
           formatarTempo={formatarTempo}
+          salvandoTreino={salvandoTreino}
         />
       )}
       <BottomNav
@@ -4806,6 +4966,23 @@ Puxada frontal 4x10
                           </div>
                         )}
                       </div>
+                      <button
+                        type="button"
+                        onClick={() => setBiblioteca({ modo: "novo" })}
+                        style={{
+                          background: "#6366f11a",
+                          border: "1px dashed #6366f166",
+                          color: "#c7d2fe",
+                          borderRadius: 12,
+                          padding: "11px 12px",
+                          fontWeight: 700,
+                          fontSize: 13,
+                          cursor: "pointer",
+                        }}
+                      >
+                        📚 Escolher na biblioteca ({todasGifs.length} exercícios
+                        com animação)
+                      </button>
                       {novoExercicio.gif_url && (
                         <div
                           style={{
@@ -4816,13 +4993,12 @@ Puxada frontal 4x10
                             color: "#94a3b8",
                           }}
                         >
-                          <img
-                            src={novoExercicio.gif_url}
-                            alt=""
+                          <MidiaExercicio
+                            url={novoExercicio.gif_url}
                             style={{
                               width: 56,
                               height: 56,
-                              objectFit: "cover",
+                              objectFit: "contain",
                               borderRadius: 10,
                             }}
                           />
@@ -5429,11 +5605,11 @@ Puxada frontal 4x10
                   {(() => {
                     const g = acharGif(
                       mobilidadeExercicios[idxMobilidadeAtual]?.nome,
-                      gifsBanco,
+                      todasGifs,
                     );
                     return g ? (
-                      <img
-                        src={g.url}
+                      <MidiaExercicio
+                        url={g.url}
                         alt={g.nome}
                         style={{
                           width: "100%",

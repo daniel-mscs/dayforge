@@ -95,3 +95,12 @@ export function buscarGifs(texto, gifs, limite = 30) {
     })
     .slice(0, limite);
 }
+
+// Capa estática (pra listas grandes): .webp dos modelos, ou o próprio GIF.
+export function capaDoGif(g) {
+  if (!g) return "";
+  if (g.capa) return g.capa;
+  return /\.mp4(\?|$)/i.test(g.url)
+    ? g.url.replace(/\.mp4(\?|$)/i, ".webp$1")
+    : g.url;
+}

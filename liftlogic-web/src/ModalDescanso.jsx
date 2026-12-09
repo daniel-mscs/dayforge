@@ -1,4 +1,73 @@
-import React from "react";
+import React, { useState } from "react";
+
+// Arredonda pra anilha mais próxima (2,5 kg); cargas pequenas, pra 1 kg
+const arredondarCarga = (kg) => {
+  if (!kg) return 0;
+  const passo = kg < 10 ? 1 : 2.5;
+  return Math.max(passo, Math.round(kg / passo) * passo);
+};
+const fmtKg = (kg) =>
+  Number(kg || 0).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
+
+// Campo da carga: guarda o texto enquanto digita (ex.: "22," antes do "5")
+// e aplica quando o número está completo, ou ao sair do campo.
+function CampoCarga({ valor, onAplicar }) {
+  const [rascunho, setRascunho] = useState(null);
+  const aplicar = (texto) => {
+    const n = parseFloat(String(texto).replace(",", "."));
+    if (Number.isFinite(n)) onAplicar(n);
+  };
+  return (
+    <input
+      type="text"
+      inputMode="decimal"
+      aria-label="Carga em kg"
+      value={rascunho ?? fmtKg(valor)}
+      onFocus={(e) => {
+        setRascunho(fmtKg(valor));
+        e.target.select();
+      }}
+      onChange={(e) => {
+        const t = e.target.value.replace(/[^\d.,]/g, "");
+        setRascunho(t);
+        if (/^\d+([.,]\d+)?$/.test(t)) aplicar(t);
+      }}
+      onBlur={() => {
+        if (rascunho !== null && rascunho !== "") aplicar(rascunho);
+        setRascunho(null);
+      }}
+      onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+      style={{
+        width: 58,
+        padding: "4px 2px",
+        textAlign: "center",
+        fontSize: 17,
+        fontWeight: 800,
+        color: "#f1f5f9",
+        background: "transparent",
+        border: "none",
+        borderBottom: "1px dashed rgba(165,180,252,0.5)",
+        borderRadius: 0,
+        boxShadow: "none",
+      }}
+    />
+  );
+}
+
+// Lê as técnicas da observação do exercício ("+1 dropset", "até a falha"...)
+function lerTecnicas(observacao) {
+  const obs = String(observacao || "");
+  const drop = obs.match(/\+?\s*(\d+)?\s*drop-?sets?/i);
+  const restante = obs
+    .split("·")
+    .map((t) => t.trim())
+    .filter((t) => t && !/drop-?set/i.test(t) && !/at[ée] a falha/i.test(t));
+  return {
+    drops: drop ? Number(drop[1] || 1) : 0,
+    ateFalha: /at[ée] a falha/i.test(obs),
+    outras: restante,
+  };
+}
 
 export default function ModalDescanso({
   modalDescanso,
@@ -21,6 +90,7 @@ export default function ModalDescanso({
   setSeriesFeitas,
   setConcluidos,
   onFechar,
+  onAlterarCarga,
 }) {
   if (!modalDescanso) return null;
 
@@ -35,11 +105,34 @@ export default function ModalDescanso({
       ? repsPorSerie[modalDescanso.serieAtual]
       : modalDescanso.repeticoes;
 
-  const cargaPorSerie = modalDescanso.cargaPorSerie;
+  // Dados atuais do exercício (a carga pode ter sido editada aqui mesmo)
+  const exAtual =
+    exerciciosFiltrados.find((e) => e.id === modalDescanso.exId) || {};
+  const cargaPorSerie =
+    exAtual.carga_por_serie && exAtual.carga_por_serie.length > 0
+      ? exAtual.carga_por_serie
+      : modalDescanso.cargaPorSerie;
+  const serieIdxCarga = Math.min(
+    modalDescanso.serieAtual,
+    Math.max(0, modalDescanso.totalSeries - 1),
+  );
   const cargaAlvo =
-    cargaPorSerie && cargaPorSerie.length > modalDescanso.serieAtual
-      ? cargaPorSerie[modalDescanso.serieAtual]
-      : modalDescanso.carga;
+    cargaPorSerie && cargaPorSerie.length > serieIdxCarga
+      ? cargaPorSerie[serieIdxCarga]
+      : (exAtual.carga ?? modalDescanso.carga);
+  const tecnicas = lerTecnicas(exAtual.observacao);
+  const ultimaSerie =
+    modalDescanso.serieAtual === modalDescanso.totalSeries - 1;
+  // Cargas do dropset: ~25% a menos a cada drop
+  const cargasDrop = Array.from({ length: tecnicas.drops }, (_, k) =>
+    arredondarCarga(Number(cargaAlvo || 0) * Math.pow(0.75, k + 1)),
+  );
+  const mudarCarga = (nova) =>
+    onAlterarCarga?.(
+      modalDescanso.exId,
+      Math.max(0, Number(nova) || 0),
+      cargaPorSerie && cargaPorSerie.length > 0 ? serieIdxCarga : null,
+    );
 
   const posicaoAtual = exerciciosFiltrados.findIndex(
     (e) => e.id === modalDescanso.exId,
@@ -236,9 +329,57 @@ export default function ModalDescanso({
             marginBottom: 20,
           }}
         >
-          <span style={{ fontSize: 14, color: "#94a3b8", fontWeight: 700 }}>
-            {cargaAlvo}kg
+          {/* Carga editável: muda aqui e fica salva pros próximos treinos */}
+          <button
+            type="button"
+            onClick={() =>
+              mudarCarga(
+                Number(cargaAlvo || 0) - (Number(cargaAlvo) < 10 ? 1 : 2.5),
+              )
+            }
+            aria-label="Diminuir carga"
+            style={{
+              width: 30,
+              height: 30,
+              borderRadius: 9,
+              border: "1px solid rgba(255,255,255,0.1)",
+              background: "rgba(255,255,255,0.05)",
+              color: "#e2e8f0",
+              fontSize: 18,
+              fontWeight: 800,
+              cursor: "pointer",
+              lineHeight: 1,
+            }}
+          >
+            −
+          </button>
+          <CampoCarga valor={cargaAlvo} onAplicar={mudarCarga} />
+          <span style={{ fontSize: 13, color: "#94a3b8", fontWeight: 700 }}>
+            kg
           </span>
+          <button
+            type="button"
+            onClick={() =>
+              mudarCarga(
+                Number(cargaAlvo || 0) + (Number(cargaAlvo) < 10 ? 1 : 2.5),
+              )
+            }
+            aria-label="Aumentar carga"
+            style={{
+              width: 30,
+              height: 30,
+              borderRadius: 9,
+              border: "1px solid rgba(255,255,255,0.1)",
+              background: "rgba(255,255,255,0.05)",
+              color: "#e2e8f0",
+              fontSize: 18,
+              fontWeight: 800,
+              cursor: "pointer",
+              lineHeight: 1,
+            }}
+          >
+            +
+          </button>
           {cargaPorSerie && cargaPorSerie.length > 0 && (
             <span
               style={{
@@ -266,6 +407,114 @@ export default function ModalDescanso({
             </span>
           )}
         </div>
+
+        <div
+          style={{
+            fontSize: 10,
+            color: "#475569",
+            marginTop: -14,
+            marginBottom: 14,
+          }}
+        >
+          a carga editada fica salva pros próximos treinos
+        </div>
+
+        {(tecnicas.drops > 0 ||
+          tecnicas.ateFalha ||
+          tecnicas.outras.length > 0) && (
+          <div
+            style={{
+              textAlign: "left",
+              background:
+                tecnicas.drops > 0 && ultimaSerie
+                  ? "linear-gradient(135deg, rgba(239,68,68,0.18), rgba(249,115,22,0.12))"
+                  : "rgba(255,255,255,0.03)",
+              border: `1px solid ${tecnicas.drops > 0 && ultimaSerie ? "rgba(239,68,68,0.45)" : "rgba(255,255,255,0.08)"}`,
+              borderRadius: 14,
+              padding: "12px 14px",
+              marginBottom: 18,
+              display: "flex",
+              flexDirection: "column",
+              gap: 8,
+            }}
+          >
+            {tecnicas.drops > 0 && (
+              <div>
+                <div
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 800,
+                    color: "#f87171",
+                    letterSpacing: "0.04em",
+                  }}
+                >
+                  🔻 DROPSET{" "}
+                  {tecnicas.drops > 1 ? `(${tecnicas.drops} drops)` : ""} · NA
+                  ÚLTIMA SÉRIE
+                </div>
+                <div style={{ fontSize: 12, color: "#cbd5e1", marginTop: 4 }}>
+                  {ultimaSerie
+                    ? "Agora: faça a série e, sem descanso, baixe a carga e vá até a falha:"
+                    : "Na última série, sem descansar, vá baixando a carga até a falha:"}
+                </div>
+                <div
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 6,
+                    marginTop: 8,
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <span
+                    style={{
+                      fontSize: 13,
+                      fontWeight: 800,
+                      color: "#f1f5f9",
+                      background: "rgba(255,255,255,0.08)",
+                      borderRadius: 8,
+                      padding: "4px 9px",
+                    }}
+                  >
+                    {fmtKg(cargaAlvo)} kg
+                  </span>
+                  {cargasDrop.map((kg, k) => (
+                    <React.Fragment key={k}>
+                      <span style={{ color: "#f87171", fontWeight: 800 }}>
+                        →
+                      </span>
+                      <span
+                        style={{
+                          fontSize: 13,
+                          fontWeight: 800,
+                          color: "#fecaca",
+                          background: "rgba(239,68,68,0.18)",
+                          borderRadius: 8,
+                          padding: "4px 9px",
+                        }}
+                      >
+                        {Number(cargaAlvo) > 0
+                          ? `${fmtKg(kg)} kg`
+                          : `−${25 * (k + 1)}%`}
+                      </span>
+                    </React.Fragment>
+                  ))}
+                </div>
+              </div>
+            )}
+            {tecnicas.ateFalha && (
+              <div style={{ fontSize: 12, fontWeight: 700, color: "#fbbf24" }}>
+                🔥 Até a falha: faça repetições até não conseguir mais com boa
+                execução
+              </div>
+            )}
+            {tecnicas.outras.map((t, k) => (
+              <div key={k} style={{ fontSize: 12, color: "#94a3b8" }}>
+                📝 {t}
+              </div>
+            ))}
+          </div>
+        )}
 
         <div
           style={{
