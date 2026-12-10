@@ -4,6 +4,8 @@ import { useTravado } from "./lib/useTravado";
 import { toast } from "./lib/toast";
 import { askConfirm } from "./lib/confirm";
 import { Target, Scale, Dumbbell, ListChecks, Plus } from "lucide-react";
+import MetasAno from "./MetasAno";
+import { ehMetaAno } from "./lib/metasAno";
 
 function formatarData(date) {
   const offset = date.getTimezoneOffset();
@@ -47,7 +49,7 @@ export default function MetasPessoais({ user }) {
         .order("data", { ascending: false })
         .limit(1),
     ]);
-    setMetas(metasData || []);
+    setMetas((metasData || []).filter((m) => !ehMetaAno(m)));
     setPesoAtual(pesoData?.[0]?.peso ? Number(pesoData[0].peso) : null);
 
     const metasTreino = (metasData || []).filter((m) => m.tipo === "treinos");
@@ -136,13 +138,18 @@ export default function MetasPessoais({ user }) {
 
   if (carregando)
     return (
-      <div style={{ textAlign: "center", color: "#64748b", padding: 40 }}>
-        Carregando metas...
+      <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+        <MetasAno user={user} />
+        <div style={{ textAlign: "center", color: "#64748b", padding: 24 }}>
+          Carregando metas...
+        </div>
       </div>
     );
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <MetasAno user={user} />
+      <div className="ma-secao">METAS COM PRAZO</div>
       {metas.length === 0 && !mostrarForm && (
         <div
           style={{
