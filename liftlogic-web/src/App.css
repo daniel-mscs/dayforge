@@ -5211,3 +5211,25 @@ input[type="radio"] {
 .bib-voltar, .bib-usar { border: none; border-radius: 12px; padding: 13px; font-weight: 700; font-size: 14px; cursor: pointer; }
 .bib-voltar { background: #1f2533; color: #cbd5e1; }
 .bib-usar { background: linear-gradient(135deg, #6366f1, #4f46e5); color: #fff; }
+
+/* ── Personagem do RPG ── */
+.pr-palco { position: relative; border-radius: 18px; overflow: hidden; background: #080d17; border: 1px solid color-mix(in srgb, var(--pr-cor) 35%, transparent); box-shadow: 0 0 28px -10px var(--pr-cor); perspective: 900px; }
+.pr-aura { position: absolute; inset: 0; background: radial-gradient(ellipse 60% 45% at 50% 45%, color-mix(in srgb, var(--pr-cor) 28%, transparent), transparent 70%); animation: pr-pulsa 4s ease-in-out infinite; pointer-events: none; }
+@keyframes pr-pulsa { 0%,100% { opacity: .55 } 50% { opacity: 1 } }
+.pr-boneco { position: relative; height: min(62vh, 480px); display: flex; justify-content: center; transition: transform .25s ease-out; transform-style: preserve-3d; }
+.pr-boneco video, .pr-boneco img { height: 100%; width: auto; max-width: 100%; object-fit: cover; display: block; -webkit-mask-image: radial-gradient(ellipse 70% 62% at 50% 50%, #000 62%, transparent 100%); mask-image: radial-gradient(ellipse 70% 62% at 50% 50%, #000 62%, transparent 100%); }
+.pr-respira { transform-origin: 50% 90%; animation: pr-respira 4.2s ease-in-out infinite; }
+@keyframes pr-respira { 0%,100% { transform: scale(1) translateY(0) } 50% { transform: scale(1.012, 1.018) translateY(-2px) } }
+.pr-rank { position: absolute; top: 12px; left: 12px; display: flex; align-items: center; gap: 8px; background: #05070dcc; border: 1px solid color-mix(in srgb, var(--pr-cor) 55%, transparent); border-radius: 10px; padding: 5px 10px; backdrop-filter: blur(4px); }
+.pr-letra { font-size: 20px; font-weight: 900; color: var(--pr-cor); text-shadow: 0 0 12px var(--pr-cor); }
+.pr-nome { font-size: 12px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #e2e8f0; }
+.pr-proximo { position: relative; display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: #05070d; border-top: 1px solid #ffffff0d; }
+.pr-prox-img { position: relative; flex-shrink: 0; width: 46px; height: 66px; border-radius: 9px; overflow: hidden; border: 1px solid color-mix(in srgb, var(--pr-cor2) 60%, transparent); box-shadow: 0 0 12px -3px var(--pr-cor2); }
+.pr-prox-img img { width: 100%; height: 100%; object-fit: cover; filter: grayscale(.6) brightness(.45) blur(1.5px); transform: scale(1.1); }
+.pr-prox-img span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 16px; }
+.pr-proximo > div:last-child { flex: 1; min-width: 0; }
+.pr-prox-titulo { font-size: 12px; font-weight: 800; color: #cbd5e1; }
+.pr-prox-barra { height: 6px; border-radius: 99px; background: #ffffff12; margin: 6px 0 4px; overflow: hidden; }
+.pr-prox-barra span { display: block; height: 100%; background: linear-gradient(90deg, var(--pr-cor), var(--pr-cor2)); border-radius: 99px; }
+.pr-prox-xp { font-size: 11px; color: #64748b; }
+@media (prefers-reduced-motion: reduce) { .pr-respira, .pr-aura { animation: none; } }
