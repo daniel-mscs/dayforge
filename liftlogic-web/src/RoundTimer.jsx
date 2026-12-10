@@ -57,12 +57,19 @@ function formatTime(seconds) {
   return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
 
+// Passo de tempo: fino nos valores curtos (25 → 30 s), maior nos longos
+function passoTempo(v, dir) {
+  if (dir > 0) return v < 60 ? 5 : v < 300 ? 15 : 30;
+  return v <= 60 ? 5 : v <= 300 ? 15 : 30;
+}
+
 function Stepper({ valor, onChange, passo, min, max, formatar = (v) => v }) {
+  const p = (dir) => (typeof passo === "function" ? passo(valor, dir) : passo);
   return (
     <div className="rt-stepper">
       <button
         type="button"
-        onClick={() => onChange(Math.max(min, valor - passo))}
+        onClick={() => onChange(Math.max(min, valor - p(-1)))}
         aria-label="Diminuir"
       >
         <Minus size={18} />
@@ -70,7 +77,7 @@ function Stepper({ valor, onChange, passo, min, max, formatar = (v) => v }) {
       <span>{formatar(valor)}</span>
       <button
         type="button"
-        onClick={() => onChange(Math.min(max, valor + passo))}
+        onClick={() => onChange(Math.min(max, valor + p(1)))}
         aria-label="Aumentar"
       >
         <Plus size={18} />
@@ -115,8 +122,8 @@ function ConfigModal({ config, preparo, mode, onSave, onClose }) {
           <Stepper
             valor={c.round_duration}
             onChange={set("round_duration")}
-            passo={15}
-            min={10}
+            passo={passoTempo}
+            min={5}
             max={1200}
             formatar={formatTime}
           />
@@ -126,7 +133,7 @@ function ConfigModal({ config, preparo, mode, onSave, onClose }) {
           <Stepper
             valor={c.rest_duration}
             onChange={set("rest_duration")}
-            passo={15}
+            passo={passoTempo}
             min={0}
             max={600}
             formatar={formatTime}
