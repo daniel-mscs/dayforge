@@ -1,3 +1,4 @@
+import PersonagemRPG from "./PersonagemRPG";
 import React, { useState, useEffect, useCallback } from "react";
 import { toast } from "./lib/toast";
 import { supabase } from "./lib/supabase";
@@ -465,6 +466,12 @@ export default function RPG({ user, xpExterno }) {
       {/* ABA STATUS */}
       {aba === "status" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          <PersonagemRPG
+            nivel={nivelAtual}
+            proximo={proximoNivel}
+            xpFalta={xpParaProximo}
+            pct={pctNivel}
+          />
           <div className="sl-panel" style={sysVars}>
             <span className="sl-corner-bl" />
             <span className="sl-corner-br" />

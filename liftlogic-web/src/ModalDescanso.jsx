@@ -1,4 +1,9 @@
 import React, { useState } from "react";
+import {
+  TECNICAS,
+  tecnicaDoExercicio,
+  observacaoSemTecnica,
+} from "./lib/tecnicas";
 
 // Arredonda pra anilha mais próxima (2,5 kg); cargas pequenas, pra 1 kg
 const arredondarCarga = (kg) => {
@@ -55,20 +60,6 @@ function CampoCarga({ valor, onAplicar }) {
 }
 
 // Lê as técnicas da observação do exercício ("+1 dropset", "até a falha"...)
-function lerTecnicas(observacao) {
-  const obs = String(observacao || "");
-  const drop = obs.match(/\+?\s*(\d+)?\s*drop-?sets?/i);
-  const restante = obs
-    .split("·")
-    .map((t) => t.trim())
-    .filter((t) => t && !/drop-?set/i.test(t) && !/at[ée] a falha/i.test(t));
-  return {
-    drops: drop ? Number(drop[1] || 1) : 0,
-    ateFalha: /at[ée] a falha/i.test(obs),
-    outras: restante,
-  };
-}
-
 export default function ModalDescanso({
   modalDescanso,
   descanso,
@@ -120,13 +111,53 @@ export default function ModalDescanso({
     cargaPorSerie && cargaPorSerie.length > serieIdxCarga
       ? cargaPorSerie[serieIdxCarga]
       : (exAtual.carga ?? modalDescanso.carga);
-  const tecnicas = lerTecnicas(exAtual.observacao);
+  const obsAtual = String(exAtual.observacao || "");
+  const tecId = tecnicaDoExercicio(exAtual);
+  const tec = TECNICAS[tecId] || null;
+  const ateFalha = /at[ée] a falha/i.test(obsAtual);
+  const outrasObs = observacaoSemTecnica(obsAtual)
+    .split("·")
+    .map((t) => t.trim())
+    .filter((t) => t && !/at[ée] a falha/i.test(t));
   const ultimaSerie =
     modalDescanso.serieAtual === modalDescanso.totalSeries - 1;
-  // Cargas do dropset: ~25% a menos a cada drop
-  const cargasDrop = Array.from({ length: tecnicas.drops }, (_, k) =>
-    arredondarCarga(Number(cargaAlvo || 0) * Math.pow(0.75, k + 1)),
-  );
+  const destaque = !!tec && (tec.quando === "todas" || ultimaSerie);
+  const nDrops =
+    tecId === "drop"
+      ? Number((obsAtual.match(/(\d+)\s*drop/i) || [])[1] || 1)
+      : 0;
+  // Cargas que aparecem no cartão: drops (~25% a menos cada) ou pirâmide
+  const base = Number(cargaAlvo || 0);
+  let chipsCarga = [];
+  if (tecId === "drop") {
+    chipsCarga = [
+      { texto: `${fmtKg(base)} kg` },
+      ...Array.from({ length: nDrops }, (_, k) => ({
+        texto:
+          base > 0
+            ? `${fmtKg(arredondarCarga(base * Math.pow(0.75, k + 1)))} kg`
+            : `−${25 * (k + 1)}%`,
+      })),
+    ];
+  } else if (tecId === "piramideC" || tecId === "piramideD") {
+    const total = modalDescanso.totalSeries || 1;
+    const primeira =
+      cargaPorSerie && cargaPorSerie.length > 0
+        ? null
+        : Number(exAtual.carga || 0);
+    chipsCarga = Array.from({ length: total }, (_, k) => {
+      const kg =
+        primeira === null
+          ? Number(cargaPorSerie[k] ?? cargaPorSerie[cargaPorSerie.length - 1])
+          : arredondarCarga(
+              primeira * (tecId === "piramideC" ? 1 + 0.1 * k : 1 - 0.1 * k),
+            );
+      return {
+        texto: kg > 0 ? `${fmtKg(kg)} kg` : `S${k + 1}`,
+        ativo: k === modalDescanso.serieAtual,
+      };
+    });
+  }
   const mudarCarga = (nova) =>
     onAlterarCarga?.(
       modalDescanso.exId,
@@ -419,17 +450,14 @@ export default function ModalDescanso({
           a carga editada fica salva pros próximos treinos
         </div>
 
-        {(tecnicas.drops > 0 ||
-          tecnicas.ateFalha ||
-          tecnicas.outras.length > 0) && (
+        {(tec || ateFalha || outrasObs.length > 0) && (
           <div
             style={{
               textAlign: "left",
-              background:
-                tecnicas.drops > 0 && ultimaSerie
-                  ? "linear-gradient(135deg, rgba(239,68,68,0.18), rgba(249,115,22,0.12))"
-                  : "rgba(255,255,255,0.03)",
-              border: `1px solid ${tecnicas.drops > 0 && ultimaSerie ? "rgba(239,68,68,0.45)" : "rgba(255,255,255,0.08)"}`,
+              background: destaque
+                ? `linear-gradient(135deg, ${tec.cor}2e, ${tec.cor}12)`
+                : "rgba(255,255,255,0.03)",
+              border: `1px solid ${destaque ? `${tec.cor}73` : "rgba(255,255,255,0.08)"}`,
               borderRadius: 14,
               padding: "12px 14px",
               marginBottom: 18,
@@ -438,77 +466,98 @@ export default function ModalDescanso({
               gap: 8,
             }}
           >
-            {tecnicas.drops > 0 && (
+            {tec && (
               <div>
                 <div
                   style={{
                     fontSize: 12,
                     fontWeight: 800,
-                    color: "#f87171",
+                    color: tec.cor,
                     letterSpacing: "0.04em",
                   }}
                 >
-                  🔻 DROPSET{" "}
-                  {tecnicas.drops > 1 ? `(${tecnicas.drops} drops)` : ""} · NA
-                  ÚLTIMA SÉRIE
+                  {tec.emoji} {tec.nome.toUpperCase()}
+                  {tecId === "drop" && nDrops > 1
+                    ? ` (${nDrops} drops)`
+                    : ""} ·{" "}
+                  {tec.quando === "ultima"
+                    ? "NA ÚLTIMA SÉRIE"
+                    : "EM TODAS AS SÉRIES"}
                 </div>
                 <div style={{ fontSize: 12, color: "#cbd5e1", marginTop: 4 }}>
-                  {ultimaSerie
-                    ? "Agora: faça a série e, sem descanso, baixe a carga e vá até a falha:"
-                    : "Na última série, sem descansar, vá baixando a carga até a falha:"}
+                  {tec.quando === "ultima" &&
+                    (ultimaSerie ? (
+                      <strong style={{ color: "#fff" }}>Agora: </strong>
+                    ) : (
+                      "Na última série: "
+                    ))}
+                  {tec.dica}
                 </div>
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 6,
-                    marginTop: 8,
-                    flexWrap: "wrap",
-                  }}
-                >
-                  <span
+                {chipsCarga.length > 0 && (
+                  <div
                     style={{
-                      fontSize: 13,
-                      fontWeight: 800,
-                      color: "#f1f5f9",
-                      background: "rgba(255,255,255,0.08)",
-                      borderRadius: 8,
-                      padding: "4px 9px",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 6,
+                      marginTop: 8,
+                      flexWrap: "wrap",
                     }}
                   >
-                    {fmtKg(cargaAlvo)} kg
-                  </span>
-                  {cargasDrop.map((kg, k) => (
-                    <React.Fragment key={k}>
-                      <span style={{ color: "#f87171", fontWeight: 800 }}>
-                        →
-                      </span>
-                      <span
-                        style={{
-                          fontSize: 13,
-                          fontWeight: 800,
-                          color: "#fecaca",
-                          background: "rgba(239,68,68,0.18)",
-                          borderRadius: 8,
-                          padding: "4px 9px",
-                        }}
-                      >
-                        {Number(cargaAlvo) > 0
-                          ? `${fmtKg(kg)} kg`
-                          : `−${25 * (k + 1)}%`}
-                      </span>
-                    </React.Fragment>
-                  ))}
-                </div>
+                    {chipsCarga.map((c, k) => (
+                      <React.Fragment key={k}>
+                        {k > 0 && (
+                          <span style={{ color: tec.cor, fontWeight: 800 }}>
+                            →
+                          </span>
+                        )}
+                        <span
+                          style={{
+                            fontSize: 13,
+                            fontWeight: 800,
+                            color: c.ativo ? "#fff" : "#e2e8f0",
+                            background: c.ativo
+                              ? tec.cor
+                              : k === 0
+                                ? "rgba(255,255,255,0.08)"
+                                : `${tec.cor}2e`,
+                            borderRadius: 8,
+                            padding: "4px 9px",
+                          }}
+                        >
+                          {c.texto}
+                        </span>
+                      </React.Fragment>
+                    ))}
+                  </div>
+                )}
+                {tec.pausa && (tec.quando === "todas" || ultimaSerie) && (
+                  <button
+                    type="button"
+                    onClick={() => iniciarTimerDescanso(tec.pausa)}
+                    style={{
+                      marginTop: 10,
+                      background: `${tec.cor}26`,
+                      border: `1px solid ${tec.cor}66`,
+                      color: "#fff",
+                      borderRadius: 10,
+                      padding: "8px 12px",
+                      fontSize: 12,
+                      fontWeight: 800,
+                      cursor: "pointer",
+                    }}
+                  >
+                    ⏱ Pausa de {tec.pausa} s
+                  </button>
+                )}
               </div>
             )}
-            {tecnicas.ateFalha && (
+            {ateFalha && (
               <div style={{ fontSize: 12, fontWeight: 700, color: "#fbbf24" }}>
                 🔥 Até a falha: faça repetições até não conseguir mais com boa
                 execução
               </div>
             )}
-            {tecnicas.outras.map((t, k) => (
+            {outrasObs.map((t, k) => (
               <div key={k} style={{ fontSize: 12, color: "#94a3b8" }}>
                 📝 {t}
               </div>
