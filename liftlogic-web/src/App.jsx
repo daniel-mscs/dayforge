@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { supabase } from "./lib/supabase";
 import Login from "./pages/Login";
+import PoweredNukze from "./PoweredNukze";
 import RedefinirSenha from "./pages/RedefinirSenha";
 import Treino from "./Treino";
 import Onboarding from "./Onboarding";
@@ -102,6 +103,7 @@ function App() {
           height: "100vh",
           background: "#0b0d12",
           gap: 16,
+          position: "relative",
         }}
       >
         <div style={{ position: "relative", width: 120, height: 140 }}>
@@ -142,6 +144,9 @@ function App() {
         <div style={{ color: "#64748b", fontSize: 13 }}>
           Forjando seu dia...
         </div>
+        <PoweredNukze
+          style={{ position: "absolute", left: 0, right: 0, bottom: 28 }}
+        />
       </div>
     );
   }

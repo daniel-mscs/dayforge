@@ -1,3 +1,4 @@
+import PoweredNukze from "../PoweredNukze";
 import React, { useState } from "react";
 import { supabase } from "../lib/supabase";
 
@@ -462,6 +463,7 @@ export default function Login({ onLoginSuccess }) {
         </button>
 
         <p className="login-footer">Construa hábitos. Forje resultados. 🔥</p>
+        <PoweredNukze />
       </div>
     </div>
   );

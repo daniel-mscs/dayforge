@@ -1,3 +1,4 @@
+import PoweredNukze from "./PoweredNukze";
 import React from "react";
 import {
   Users,
@@ -215,6 +216,7 @@ export default function BottomNav({
                   <LogOut size={17} strokeWidth={2} />
                   <span>Sair</span>
                 </button>
+                <PoweredNukze style={{ padding: "8px 0 2px" }} />
               </div>
             </div>
           )}

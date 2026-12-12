@@ -5288,3 +5288,16 @@ input[type="radio"] {
 .ma-botoes .sec { flex: 1; background: transparent; border: 1px solid #ffffff14; color: #94a3b8; }
 .ma-botoes .pri { flex: 2; background: linear-gradient(135deg, #6366f1, #4f46e5); border: none; color: #fff; }
 .ma-secao { font-size: 10px; color: #64748b; font-weight: 800; letter-spacing: .1em; margin-top: 6px; }
+
+/* ── Assinatura "powered by nukze." (padrão dos sites da Nukze) ── */
+.pnk { display: flex; align-items: center; justify-content: center; gap: 7px; padding: 14px 0 6px; color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.pnk span { font-size: 11px; letter-spacing: 0.04em; opacity: 0.55; color: #cbd5e1; }
+.pnk b {
+  font-family: "Unbounded", sans-serif; font-weight: 800; font-size: 15px; letter-spacing: -0.04em; text-transform: lowercase;
+  background: linear-gradient(90deg, #2dd4bf, #8b5cf6, #2dd4bf) 0 0 / 200% auto;
+  -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent;
+  animation: pnk-flui 6s linear infinite;
+}
+.pnk i { font-style: normal; color: #2dd4bf; -webkit-text-fill-color: #2dd4bf; }
+@keyframes pnk-flui { to { background-position: 300% center; } }
+@media (prefers-reduced-motion: reduce) { .pnk b { animation: none; } }
