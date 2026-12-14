@@ -207,12 +207,58 @@ function TelaCarregando() {
   );
 }
 
+// Se uma tela der erro, mostra um aviso só nela em vez de derrubar o app
+// inteiro (tela preta, sem a barra de baixo).
+class ProtecaoTela extends React.Component {
+  constructor(props) {
+    super(props);
+    this.state = { erro: null };
+  }
+  static getDerivedStateFromError(erro) {
+    return { erro };
+  }
+  componentDidCatch(erro) {
+    console.error(`Erro na tela ${this.props.nome}:`, erro);
+  }
+  render() {
+    if (!this.state.erro) return this.props.children;
+    return (
+      <div style={{ padding: "48px 20px", textAlign: "center", color: "#94a3b8" }}>
+        <div style={{ fontSize: 32, marginBottom: 8 }}>😵</div>
+        <div style={{ fontSize: 15, fontWeight: 700, color: "#f8fafc" }}>
+          Essa tela teve um problema
+        </div>
+        <div style={{ fontSize: 13, margin: "6px 0 16px" }}>
+          O resto do app continua funcionando.
+        </div>
+        <button
+          type="button"
+          onClick={() => this.setState({ erro: null })}
+          style={{
+            background: "#6366f1",
+            color: "#fff",
+            border: 0,
+            borderRadius: 10,
+            padding: "10px 18px",
+            fontWeight: 700,
+            cursor: "pointer",
+          }}
+        >
+          Tentar de novo
+        </button>
+      </div>
+    );
+  }
+}
+
 function telaSobDemanda(nome) {
   const Componente = lazy(IMPORTS_TELAS[nome]);
   const Tela = (props) => (
-    <Suspense fallback={<TelaCarregando />}>
-      <Componente {...props} />
-    </Suspense>
+    <ProtecaoTela nome={nome}>
+      <Suspense fallback={<TelaCarregando />}>
+        <Componente {...props} />
+      </Suspense>
+    </ProtecaoTela>
   );
   Tela.displayName = nome;
   return Tela;
@@ -1649,6 +1695,10 @@ function Treino({ logout, user, abrirPerfil, onAbrirPerfilConcluido }) {
     setModalResumo(null);
     setTreinando(false);
     setTempoTotal(0);
+    // Fecha o treino guiado junto (se o descanso estava rolando, zerar ele
+    // com o guiado minimizado fazia o guiado reabrir sozinho)
+    setModalDescanso(null);
+    setModalMinimizado(false);
     cancelarDescanso();
     setConcluidos({});
     setPulados({});
@@ -2534,7 +2584,7 @@ function Treino({ logout, user, abrirPerfil, onAbrirPerfilConcluido }) {
       )}
 
       {/* ── Modal de exercício / descanso ── */}
-      {modalDescanso && !modalMinimizado && (
+      {modalDescanso && !modalMinimizado && !modalResumo && (
         <ModalDescanso
           modalDescanso={modalDescanso}
           descanso={descanso}
@@ -4581,6 +4631,7 @@ Puxada frontal 4x10
         ehProfissional={conta.tipo_conta === "profissional"}
       />
 
+      <ProtecaoTela key={abaPrincipal} nome={abaPrincipal}>
       {abaPrincipal === "home" && (
         <Home
           user={user}
@@ -4622,6 +4673,7 @@ Puxada frontal 4x10
         />
       )}
       {abaPrincipal === "coach" && <Coach user={user} />}
+      </ProtecaoTela>
 
       {abaPrincipal === "treino" && (
         <>

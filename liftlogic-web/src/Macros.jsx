@@ -563,12 +563,13 @@ export default function Macros({ user, onAjuda }) {
   const metasMacro = (() => {
     if (!perfil?.peso) return null;
     const p = Number(perfil.peso);
-    const obj = objetivoSel || "manter";
     const tabela = {
       emagrecer: { prot: 2.2, carb: 2.0, gord: 0.8 },
       manter: { prot: 1.8, carb: 3.0, gord: 1.0 },
       ganhar: { prot: 2.0, carb: 4.0, gord: 1.2 },
     };
+    // objetivo antigo/desconhecido no perfil cai em "manter" (antes quebrava a tela)
+    const obj = tabela[objetivoSel] ? objetivoSel : "manter";
     const t = tabela[obj];
     return {
       prot: Math.round(t.prot * p),
