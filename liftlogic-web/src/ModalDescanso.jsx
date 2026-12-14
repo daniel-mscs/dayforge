@@ -4,6 +4,82 @@ import {
   tecnicaDoExercicio,
   observacaoSemTecnica,
 } from "./lib/tecnicas";
+import MidiaExercicio from "./MidiaExercicio";
+
+// Animação do exercício no treino guiado: ocupa todo o espaço que sobra na
+// tela (o treino guiado cabe na tela inteira, sem rolagem). Dá pra ocultar
+// (fica salvo no aparelho).
+const CHAVE_OCULTAR_ANIM = "df_guiado_ocultar_animacao";
+function AnimacaoGuiada({ url, nome }) {
+  const [oculta, setOculta] = useState(
+    () => localStorage.getItem(CHAVE_OCULTAR_ANIM) === "1",
+  );
+  if (!url) return null;
+  const alternarOculta = () => {
+    const nova = !oculta;
+    setOculta(nova);
+    localStorage.setItem(CHAVE_OCULTAR_ANIM, nova ? "1" : "0");
+  };
+  const botao = {
+    background: "none",
+    border: "none",
+    color: "#818cf8",
+    fontSize: 11,
+    fontWeight: 700,
+    cursor: "pointer",
+    padding: "2px 8px",
+  };
+  if (oculta) {
+    return (
+      <button
+        type="button"
+        onClick={alternarOculta}
+        style={{ ...botao, marginBottom: 8, flexShrink: 0 }}
+      >
+        🎬 Mostrar movimento
+      </button>
+    );
+  }
+  return (
+    <div
+      style={{
+        flex: "1 1 0",
+        minHeight: 70,
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        marginBottom: 8,
+      }}
+    >
+      <div
+        style={{
+          flex: "1 1 0",
+          minHeight: 0,
+          width: "100%",
+          display: "flex",
+          justifyContent: "center",
+        }}
+      >
+        <MidiaExercicio
+          url={url}
+          alt={nome}
+          style={{
+            height: "100%",
+            width: "auto",
+            aspectRatio: "1 / 1",
+            maxWidth: "100%",
+            maxHeight: 420,
+            margin: 0,
+            borderRadius: 14,
+          }}
+        />
+      </div>
+      <button type="button" onClick={alternarOculta} style={{ ...botao, color: "#64748b" }}>
+        Ocultar animação
+      </button>
+    </div>
+  );
+}
 
 // Arredonda pra anilha mais próxima (2,5 kg); cargas pequenas, pra 1 kg
 const arredondarCarga = (kg) => {
@@ -82,6 +158,7 @@ export default function ModalDescanso({
   setConcluidos,
   onFechar,
   onAlterarCarga,
+  gifDoExercicio,
 }) {
   if (!modalDescanso) return null;
 
@@ -234,23 +311,34 @@ export default function ModalDescanso({
     >
       <style>{`
         @keyframes modalSlideUp { from{transform:translateY(30px);opacity:0} to{transform:translateY(0);opacity:1} }
+        .guiado-tela::-webkit-scrollbar { display: none; }
+        .guiado-tela > * { flex-shrink: 0; }
+        @media (max-height: 700px) { .guiado-secundario { display: none !important; } }
         @keyframes timerPulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.04)} }
       `}</style>
       <div
         style={{
           background: "linear-gradient(180deg,#1c1f24,#161819)",
-          borderRadius: 26,
-          padding: "26px 22px 22px",
-          width: "92%",
-          maxWidth: 380,
-          maxHeight: "92vh",
+          // Tela cheia, sem rolagem: a animação encolhe pra caber o resto
+          borderRadius: 0,
+          padding:
+            "max(14px, env(safe-area-inset-top)) 18px max(12px, env(safe-area-inset-bottom))",
+          width: "100%",
+          maxWidth: 520,
+          height: "100vh",
+          maxHeight: "100dvh",
+          boxSizing: "border-box",
+          display: "flex",
+          flexDirection: "column",
           overflowY: "auto",
+          scrollbarWidth: "none",
           textAlign: "center",
           border: "1px solid #ffffff12",
           boxShadow: "0 24px 60px rgba(0,0,0,0.8)",
           animation: "modalSlideUp 0.3s cubic-bezier(0.16,1,0.3,1)",
           touchAction: "pan-y",
         }}
+        className="guiado-tela"
         onClick={(e) => e.stopPropagation()}
       >
         <div
@@ -259,7 +347,7 @@ export default function ModalDescanso({
             alignItems: "center",
             justifyContent: "center",
             gap: 8,
-            marginBottom: 14,
+            marginBottom: 8,
           }}
         >
           {posicaoAtual >= 0 && (
@@ -280,6 +368,7 @@ export default function ModalDescanso({
         <div
           style={{
             display: "inline-block",
+            alignSelf: "center",
             background: emSuperset
               ? "rgba(249,115,22,0.12)"
               : "rgba(99,102,241,0.12)",
@@ -348,6 +437,11 @@ export default function ModalDescanso({
         >
           {modalDescanso.nomeEx}
         </div>
+        <AnimacaoGuiada
+          key={modalDescanso.exId}
+          url={gifDoExercicio?.(exAtual.id ? exAtual : { nome: modalDescanso.nomeEx })?.url}
+          nome={modalDescanso.nomeEx}
+        />
         <div
           style={{
             display: "inline-flex",
@@ -357,7 +451,7 @@ export default function ModalDescanso({
             border: "1px solid rgba(255,255,255,0.06)",
             borderRadius: 12,
             padding: "6px 14px",
-            marginBottom: 20,
+            marginBottom: 12,
           }}
         >
           {/* Carga editável: muda aqui e fica salva pros próximos treinos */}
@@ -440,11 +534,12 @@ export default function ModalDescanso({
         </div>
 
         <div
+          className="guiado-secundario"
           style={{
             fontSize: 10,
             color: "#475569",
-            marginTop: -14,
-            marginBottom: 14,
+            marginTop: -6,
+            marginBottom: 10,
           }}
         >
           a carga editada fica salva pros próximos treinos
@@ -460,7 +555,7 @@ export default function ModalDescanso({
               border: `1px solid ${destaque ? `${tec.cor}73` : "rgba(255,255,255,0.08)"}`,
               borderRadius: 14,
               padding: "12px 14px",
-              marginBottom: 18,
+              marginBottom: 12,
               display: "flex",
               flexDirection: "column",
               gap: 8,
@@ -570,7 +665,7 @@ export default function ModalDescanso({
             display: "flex",
             justifyContent: "center",
             gap: 10,
-            marginBottom: 24,
+            marginBottom: 14,
             flexWrap: "wrap",
           }}
         >
@@ -648,7 +743,7 @@ export default function ModalDescanso({
             </div>
             <div
               style={{
-                fontSize: 72,
+                fontSize: 60,
                 fontWeight: 900,
                 lineHeight: 1,
                 marginBottom: 4,
@@ -748,7 +843,7 @@ export default function ModalDescanso({
             </button>
           </>
         ) : (
-          <div style={{ marginBottom: 16 }}>
+          <div style={{ marginBottom: 10 }}>
             <div
               style={{
                 fontSize: 10,
@@ -978,7 +1073,7 @@ export default function ModalDescanso({
           )}
 
         {pendentes.length > 0 && (
-          <div style={{ marginBottom: 12 }}>
+          <div className="guiado-secundario" style={{ marginBottom: 12 }}>
             <div
               style={{
                 fontSize: 10,
