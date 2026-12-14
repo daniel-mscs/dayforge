@@ -2476,6 +2476,7 @@ function Treino({ logout, user, abrirPerfil, onAbrirPerfilConcluido }) {
           setConcluidos={setConcluidos}
           onFechar={fecharModalDescanso}
           onAlterarCarga={alterarCargaExercicio}
+          gifDoExercicio={gifDoExercicio}
         />
       )}
 
@@ -5053,22 +5054,27 @@ Puxada frontal 4x10
                         <div
                           style={{
                             display: "flex",
+                            flexDirection: "column",
                             alignItems: "center",
-                            gap: 10,
+                            gap: 8,
                             fontSize: 12,
                             color: "#94a3b8",
+                            background: "#ffffff06",
+                            border: "1px solid #ffffff0d",
+                            borderRadius: 14,
+                            padding: 10,
                           }}
                         >
                           <MidiaExercicio
                             url={novoExercicio.gif_url}
+                            alt={novoExercicio.nome}
                             style={{
-                              width: 56,
-                              height: 56,
-                              objectFit: "contain",
-                              borderRadius: 10,
+                              width: "100%",
+                              maxHeight: 240,
+                              borderRadius: 12,
                             }}
                           />
-                          <span>🎬 GIF vinculado ao exercício</span>
+                          <span>🎬 Animação vinculada ao exercício</span>
                         </div>
                       )}
                       <input

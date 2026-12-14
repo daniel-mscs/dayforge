@@ -3,6 +3,7 @@ import { supabase } from "./lib/supabase";
 import Login from "./pages/Login";
 import PoweredNukze from "./PoweredNukze";
 import RedefinirSenha from "./pages/RedefinirSenha";
+import { Privacidade, ExcluirContaPagina } from "./pages/Legal";
 import Treino from "./Treino";
 import Onboarding from "./Onboarding";
 import { ToastContainer } from "./lib/toast";
@@ -91,6 +92,11 @@ function App() {
     await supabase.auth.signOut();
     setSession(null);
   };
+
+  // Páginas públicas (Google Play): funcionam com ou sem login
+  const rota = window.location.pathname.replace(/\/+$/, "");
+  if (rota === "/privacidade") return <Privacidade />;
+  if (rota === "/excluir-conta") return <ExcluirContaPagina />;
 
   if (carregando) {
     return (

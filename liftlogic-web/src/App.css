@@ -5216,8 +5216,8 @@ input[type="radio"] {
 .pr-palco { position: relative; border-radius: 18px; overflow: hidden; background: #080d17; border: 1px solid color-mix(in srgb, var(--pr-cor) 35%, transparent); box-shadow: 0 0 28px -10px var(--pr-cor); perspective: 900px; }
 .pr-aura { position: absolute; inset: 0; background: radial-gradient(ellipse 60% 45% at 50% 45%, color-mix(in srgb, var(--pr-cor) 28%, transparent), transparent 70%); animation: pr-pulsa 4s ease-in-out infinite; pointer-events: none; }
 @keyframes pr-pulsa { 0%,100% { opacity: .55 } 50% { opacity: 1 } }
-.pr-boneco { position: relative; height: min(62vh, 480px); display: flex; justify-content: center; transition: transform .25s ease-out; transform-style: preserve-3d; }
-.pr-boneco video, .pr-boneco img { height: 100%; width: auto; max-width: 100%; object-fit: cover; display: block; -webkit-mask-image: radial-gradient(ellipse 70% 62% at 50% 50%, #000 62%, transparent 100%); mask-image: radial-gradient(ellipse 70% 62% at 50% 50%, #000 62%, transparent 100%); }
+.pr-boneco { position: relative; height: min(46vh, 400px); min-height: 260px; display: flex; justify-content: center; transition: transform .25s ease-out; transform-style: preserve-3d; }
+.pr-boneco video, .pr-boneco img { height: 100%; width: auto; aspect-ratio: 9 / 16; max-width: 100%; object-fit: cover; display: block; -webkit-mask-image: radial-gradient(ellipse 70% 62% at 50% 50%, #000 62%, transparent 100%); mask-image: radial-gradient(ellipse 70% 62% at 50% 50%, #000 62%, transparent 100%); }
 .pr-respira { transform-origin: 50% 90%; animation: pr-respira 4.2s ease-in-out infinite; }
 @keyframes pr-respira { 0%,100% { transform: scale(1) translateY(0) } 50% { transform: scale(1.012, 1.018) translateY(-2px) } }
 .pr-rank { position: absolute; top: 12px; left: 12px; display: flex; align-items: center; gap: 8px; background: #05070dcc; border: 1px solid color-mix(in srgb, var(--pr-cor) 55%, transparent); border-radius: 10px; padding: 5px 10px; backdrop-filter: blur(4px); }

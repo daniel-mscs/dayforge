@@ -575,12 +575,7 @@ export default function RPG({ user, xpExterno }) {
                 }}
               />
             </div>
-            {proximoNivel ? (
-              <div style={{ fontSize: 11, color: "#64748b" }}>
-                Faltam {xpParaProximo.toLocaleString("pt-BR")} EXP para o RANK{" "}
-                {proximoNivel.letra}
-              </div>
-            ) : (
+            {proximoNivel ? null : (
               <div style={{ fontSize: 11, color: nivelAtual.cor }}>
                 Rank máximo alcançado.
               </div>

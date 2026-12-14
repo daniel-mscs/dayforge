@@ -2,6 +2,7 @@ import React from "react";
 import { toast } from "./lib/toast";
 import NotificacoesTab from "./NotificacoesTab";
 import ConexaoProfissional from "./ConexaoProfissional";
+import ExcluirConta from "./ExcluirConta";
 import {
   User,
   CircleHelp,
@@ -535,6 +536,24 @@ export default function PerfilTab({
             <LogOut size={16} />
             Sair da conta
           </button>
+          <ExcluirConta
+            style={{ marginTop: 10 }}
+            onExcluida={() => window.location.reload()}
+          />
+          <a
+            href="https://dayforge-web.vercel.app/privacidade"
+            target="_blank"
+            rel="noreferrer"
+            style={{
+              display: "block",
+              textAlign: "center",
+              fontSize: 12,
+              color: "#64748b",
+              marginTop: 4,
+            }}
+          >
+            Política de privacidade
+          </a>
         </>
       )}
 

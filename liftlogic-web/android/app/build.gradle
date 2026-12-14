@@ -1,5 +1,21 @@
 apply plugin: 'com.android.application'
 
+// Assinatura do release (Google Play). A chave e as senhas NUNCA vão pro git:
+// ficam em android/keystore.properties (ignorado) ou em variáveis de ambiente.
+//   storeFile=/caminho/dayforge-upload.jks
+//   storePassword=...
+//   keyAlias=upload
+//   keyPassword=...
+def keystorePropsFile = rootProject.file('keystore.properties')
+def keystoreProps = new Properties()
+if (keystorePropsFile.exists()) {
+    keystorePropsFile.withInputStream { keystoreProps.load(it) }
+}
+def assinatura = { String chave, String env ->
+    keystoreProps.getProperty(chave) ?: System.getenv(env)
+}
+def temAssinatura = assinatura('storeFile', 'DAYFORGE_KEYSTORE') != null
+
 android {
     namespace = "com.daniel.dayforge"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -7,8 +23,9 @@ android {
         applicationId "com.daniel.dayforge"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // Suba os dois a cada envio pra Play Store
+        versionCode 2
+        versionName "1.1"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,8 +33,21 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (temAssinatura) {
+                storeFile file(assinatura('storeFile', 'DAYFORGE_KEYSTORE'))
+                storePassword assinatura('storePassword', 'DAYFORGE_KEYSTORE_PASSWORD')
+                keyAlias assinatura('keyAlias', 'DAYFORGE_KEY_ALIAS') ?: 'upload'
+                keyPassword assinatura('keyPassword', 'DAYFORGE_KEY_PASSWORD')
+            }
+        }
+    }
     buildTypes {
         release {
+            if (temAssinatura) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

@@ -463,6 +463,14 @@ export default function Login({ onLoginSuccess }) {
         </button>
 
         <p className="login-footer">Construa hábitos. Forje resultados. 🔥</p>
+        <a
+          href="https://dayforge-web.vercel.app/privacidade"
+          target="_blank"
+          rel="noreferrer"
+          style={{ display: "block", textAlign: "center", fontSize: 12, color: "#475569", margin: "4px 0 10px" }}
+        >
+          Política de privacidade
+        </a>
         <PoweredNukze />
       </div>
     </div>
