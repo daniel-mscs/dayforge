@@ -48,6 +48,8 @@ Rodar o gradlew com `bash`, sem `chmod`, pra não mudar o modo do arquivo no git
 
 | #22 | Play Store: exclusão de conta (Perfil e `/excluir-conta`, função `supabase/excluir_conta.sql`), `/privacidade`, assinatura do release, build sem console.log, splash base (lint do release). Treino guiado em tela cheia sem rolagem, com a animação do exercício ocupando o espaço livre (`AnimacaoGuiada` em `ModalDescanso.jsx`). `MidiaExercicio` com caixa quadrada de tamanho garantido. RPG: personagem menor e sem XP repetido |
 
+| (pendente) | Login com Google (`src/lib/loginGoogle.js`): site via `signInWithOAuth`, app via `@capgo/capacitor-social-login` 8.x + `signInWithIdToken` com nonce. Botão só com `VITE_GOOGLE_WEB_CLIENT_ID`. Passo a passo em `PLAYSTORE.md`. E-mail de contato suporte@nukze.com.br |
+
 Último APK: **DayForge v15** (debug), com tudo acima.
 
 ## Como pegar as variáveis do Supabase pro build
@@ -73,7 +75,7 @@ A anon key é pública (vai no JS do site). Se não tiver, dá pra ler do site p
 
 ## PRÓXIMO PLANO: publicar na Google Play
 Feito no código (#22): exclusão de conta, política de privacidade, release assinado, versão 2/1.1, permissões conferidas (sem alarme exato). Respostas pro Console em `PLAYSTORE.md`.
-Falta do Daniel: rodar `supabase/excluir_conta.sql`, criar a conta no Console, gerar a chave de upload, definir o e-mail de contato (`EMAIL_CONTATO` em `src/pages/Legal.jsx`), imagens da loja, testadores.
+Falta do Daniel: rodar `supabase/excluir_conta.sql`, criar a conta no Console, gerar a chave de upload, imagens da loja, testadores.
 Ordem sugerida. Conferir as regras atuais no Play Console, porque elas mudam.
 
 ### 1. Conta e testes

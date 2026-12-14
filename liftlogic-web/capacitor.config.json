@@ -1,5 +1,16 @@
 {
   "appId": "com.daniel.dayforge",
   "appName": "DayForge",
-  "webDir": "dist"
+  "webDir": "dist",
+  "plugins": {
+    "SocialLogin": {
+      "providers": {
+        "google": true,
+        "facebook": false,
+        "apple": false,
+        "twitter": false
+      },
+      "logLevel": 1
+    }
+  }
 }

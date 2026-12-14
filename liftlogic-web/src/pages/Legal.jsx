@@ -9,7 +9,7 @@ import PoweredNukze from "../PoweredNukze";
 // Funcionam sem login, no site e no app.
 
 // E-mail de contato mostrado nas páginas. Vazio = não mostra a linha.
-export const EMAIL_CONTATO = "";
+export const EMAIL_CONTATO = "suporte@nukze.com.br";
 const ATUALIZADO_EM = "14 de dezembro de 2026";
 
 const pagina = {
