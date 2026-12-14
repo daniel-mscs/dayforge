@@ -1546,9 +1546,34 @@ export default function Rotina({ user }) {
         })()}
 
       {dias.length === 0 ? (
-        <p className="empty-msg" style={{ marginTop: 40 }}>
-          {gerando ? "Gerando sua rotina..." : "Carregando..."}
-        </p>
+        gerando ? (
+          <p className="empty-msg" style={{ marginTop: 40 }}>
+            Gerando sua rotina...
+          </p>
+        ) : (
+          // Não veio nenhum dia (sem internet ou o banco recusou): em vez de
+          // "Carregando..." pra sempre, avisa e deixa tentar de novo
+          <div className="empty-msg" style={{ marginTop: 40, textAlign: "center" }}>
+            <p style={{ margin: "0 0 12px" }}>
+              Não consegui carregar sua rotina.
+            </p>
+            <button
+              type="button"
+              onClick={buscarRotina}
+              style={{
+                background: "#6366f1",
+                color: "#fff",
+                border: 0,
+                borderRadius: 10,
+                padding: "10px 18px",
+                fontWeight: 700,
+                cursor: "pointer",
+              }}
+            >
+              Tentar de novo
+            </button>
+          </div>
+        )
       ) : (
         <>
           {/* Resetar rotina */}
