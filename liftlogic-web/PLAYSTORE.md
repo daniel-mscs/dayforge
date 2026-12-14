@@ -82,8 +82,8 @@ O botão "Continuar com Google" só aparece quando o build tem `VITE_GOOGLE_WEB_
    - **Aplicativo da Web**: em "URIs de redirecionamento autorizados" colocar `https://waytrfctnwhlfiucpkhk.supabase.co/auth/v1/callback`. Guardar o Client ID e o secret.
    - **Android** (um por chave): pacote `com.daniel.dayforge` + SHA-1. Criar para a chave de debug, a de upload e a de assinatura do Play (Play Console → Integridade do app → Assinatura do app).
 4. Supabase → Authentication → Sign In / Providers → Google: ativar, colar Client ID e secret do **Web**, e marcar "Skip nonce checks" desligado (o app manda nonce).
-   Em Authentication → URL Configuration, adicionar em Redirect URLs: `https://dayforge-web.vercel.app` e o domínio do `mydayforge`.
-5. Vercel (os dois projetos) → Environment Variables: `VITE_GOOGLE_WEB_CLIENT_ID` = Client ID do Web. Redeploy.
+   Em Authentication → URL Configuration, adicionar em Redirect URLs: `https://dayforge-web.vercel.app/**`. Site URL: `https://dayforge-web.vercel.app`.
+5. Vercel (o projeto que serve dayforge-web.vercel.app) → Environment Variables: `VITE_GOOGLE_WEB_CLIENT_ID` = Client ID do Web. Redeploy.
 6. APK: buildar com a mesma variável.
 
 O SHA-1 da chave de debug muda a cada ambiente novo; para o APK da loja vale o SHA-1 da chave de assinatura do Play.
