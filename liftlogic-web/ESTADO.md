@@ -9,7 +9,7 @@ Arquivo pra começar uma sessão nova sem perder contexto. Leia inteiro antes de
   - React 19 + Vite
   - Supabase (auth + banco, com RLS)
   - Capacitor 8 (Android), appId `com.daniel.dayforge`
-- **Site:** a Vercel publica a `main` sozinha em dois projetos, `mydayforge` e `lift-logic-core`.
+- **Site:** https://dayforge.nukze.com.br (domínio próprio, projeto `mydayforge` na Vercel; `dayforge-web.vercel.app` continua funcionando). O projeto `lift-logic-core` só publica 404 e pode ser apagado.
 - **Android:** `versionCode 2` / `versionName "1.1"`, minSdk 24, target/compileSdk 36. APK debug até o v15. Release assinado já configurado (ver `PLAYSTORE.md`).
 - **Branch de trabalho:** `ccr-67f60004-tugyw3`. Antes de mexer, atualizar com a main: `git fetch origin main && git merge origin/main`.
 
