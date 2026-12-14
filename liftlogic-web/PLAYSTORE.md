@@ -43,7 +43,7 @@ RPG
 Seus dados ficam protegidos e só você tem acesso. Sem anúncios.
 
 **Categoria:** Saúde e fitness · **Tags:** treino, academia, hábitos, rotina
-**E-mail de contato:** (preencher no Console; é obrigatório e fica público)
+**E-mail de contato:** suporte@nukze.com.br
 
 ## Segurança dos dados (Data safety)
 - Coleta dados? **Sim**. Compartilha com terceiros? **Não**.

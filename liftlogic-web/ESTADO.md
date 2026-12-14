@@ -73,7 +73,7 @@ A anon key é pública (vai no JS do site). Se não tiver, dá pra ler do site p
 
 ## PRÓXIMO PLANO: publicar na Google Play
 Feito no código (#22): exclusão de conta, política de privacidade, release assinado, versão 2/1.1, permissões conferidas (sem alarme exato). Respostas pro Console em `PLAYSTORE.md`.
-Falta do Daniel: rodar `supabase/excluir_conta.sql`, criar a conta no Console, gerar a chave de upload, definir o e-mail de contato (`EMAIL_CONTATO` em `src/pages/Legal.jsx`), imagens da loja, testadores.
+Falta do Daniel: rodar `supabase/excluir_conta.sql`, criar a conta no Console, gerar a chave de upload, imagens da loja, testadores.
 Ordem sugerida. Conferir as regras atuais no Play Console, porque elas mudam.
 
 ### 1. Conta e testes
