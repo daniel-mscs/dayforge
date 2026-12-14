@@ -5306,3 +5306,232 @@ input[type="radio"] {
 .login-google { width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 13px; border-radius: 12px; border: 1px solid #ffffff1f; background: #fff; color: #1f2937; font-weight: 700; font-size: 15px; cursor: pointer; }
 .login-google:disabled { opacity: .7; cursor: default; }
 .login-google-oficial { width: 100%; min-height: 44px; display: flex; justify-content: center; }
+
+/* ══════════════════════════════════════
+   LOGIN — layout compacto (cabe na tela sem rolar)
+══════════════════════════════════════ */
+.login-bg.lg {
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: max(14px, env(safe-area-inset-top)) 20px max(10px, env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  background:
+    radial-gradient(120% 60% at 50% -10%, #6366f122, transparent 60%),
+    #0a0b0e;
+}
+.lg-card {
+  --lg-s: 0.72;
+  max-width: 380px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  align-items: stretch;
+}
+@media (min-width: 560px) and (min-height: 720px) {
+  .lg-card {
+    padding: 30px 30px 18px;
+    background: rgba(22, 25, 31, 0.82);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+  }
+}
+
+.lg-marca { display: flex; flex-direction: column; align-items: center; margin-bottom: 18px; }
+.lg-logo-escala {
+  width: 100px;
+  height: calc(120px * var(--lg-s));
+  position: relative;
+  filter: drop-shadow(0 8px 24px #f9731633);
+}
+.lg-logo {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 100px;
+  height: 120px;
+  transform-origin: 50% 0;
+  scale: var(--lg-s);
+}
+.lg-bigorna { position: absolute; bottom: 0; left: 0; width: 100px; }
+.lg-martelo {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100px;
+  height: 200px;
+  transform-origin: 66px 0;
+  animation: hammerSwing 1.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+.lg-titulo {
+  margin: 8px 0 2px;
+  font-size: 1.75rem;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+  background: linear-gradient(180deg, #fff, #cbd5e1);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.lg-sub { margin: 0; font-size: 13px; color: #7c879b; text-align: center; }
+
+.lg-abas {
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 4px;
+  margin-bottom: 14px;
+  border-radius: 14px;
+  background: #151922;
+  border: 1px solid #ffffff0d;
+}
+.lg-abas button {
+  position: relative;
+  z-index: 1;
+  padding: 9px 0;
+  border: 0;
+  background: none;
+  color: #7c879b;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+.lg-abas button.ativa { color: #fff; }
+.lg-abas-pilula {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(50% - 4px);
+  border-radius: 10px;
+  background: linear-gradient(135deg, #6366f1, #4f46e5);
+  box-shadow: 0 4px 14px #6366f155;
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.lg-abas-pilula.dir { transform: translateX(100%); }
+
+.lg-card .login-google,
+.lg-card .login-google-oficial { min-height: 44px; }
+.lg-divisor { margin: 12px 0 !important; }
+
+.lg-form { display: flex; flex-direction: column; gap: 10px; }
+.lg-campo {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-radius: 12px;
+  background: #1a1f2b;
+  border: 1px solid #ffffff10;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.lg-campo:focus-within { border-color: #6366f1; box-shadow: 0 0 0 3px #6366f126; }
+.lg-icone { position: absolute; left: 13px; color: #64748b; pointer-events: none; }
+.lg-campo:focus-within .lg-icone { color: #a5b4fc; }
+.lg-campo input {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  padding: 0 44px 0 42px;
+  border: 0;
+  background: none;
+  color: #f8fafc;
+  font-size: 15px;
+  outline: none;
+}
+.lg-campo input::placeholder { color: #5b6577; }
+.lg-campo input:-webkit-autofill,
+.lg-campo input:-webkit-autofill:hover,
+.lg-campo input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px #1a1f2b inset !important;
+  -webkit-text-fill-color: #f8fafc !important;
+  transition: background-color 5000s ease-in-out 0s;
+}
+.lg-olho {
+  position: absolute;
+  right: 4px;
+  width: 38px;
+  height: 38px;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: #64748b;
+  cursor: pointer;
+}
+.lg-olho:hover { color: #cbd5e1; }
+
+.lg-forca { display: flex; align-items: center; gap: 8px; margin-top: 6px; font-size: 11px; font-weight: 700; }
+.lg-forca-barra { flex: 1; height: 4px; border-radius: 99px; background: #ffffff0d; overflow: hidden; }
+.lg-forca-barra div { height: 100%; border-radius: 99px; transition: all 0.3s; }
+.lg-aviso { display: block; margin-top: 5px; font-size: 11px; color: #ef4444; }
+
+.lg-tipo { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.lg-tipo button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  text-align: left;
+  cursor: pointer;
+  color: #f8fafc;
+  background: #1a1f2b;
+  border: 1px solid #ffffff10;
+  transition: all 0.15s;
+}
+.lg-tipo button.ativo { background: #6366f11f; border-color: #6366f1; }
+.lg-tipo-emoji { font-size: 18px; }
+.lg-tipo b { display: block; font-size: 13px; }
+.lg-tipo small { display: block; font-size: 10.5px; color: #7c879b; }
+
+.lg-card .login-erro,
+.lg-card .login-sucesso { padding: 8px 12px; font-size: 12.5px; }
+.lg-btn { height: 48px; padding: 0; margin-top: 2px; font-size: 15px; letter-spacing: 0.2px; }
+
+.lg-esqueci { text-align: center; }
+.lg-esqueci button {
+  padding: 2px 6px;
+  border: 0;
+  background: none;
+  color: #7c879b;
+  font-size: 13px;
+  cursor: pointer;
+}
+.lg-esqueci button:hover { color: #cbd5e1; }
+.lg-ok { color: #10b981; font-size: 13px; }
+
+.lg-rodape {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 16px;
+  font-size: 11.5px;
+}
+.lg-rodape a:first-child { color: #64748b; text-decoration: none; }
+.lg-rodape a:first-child:hover { color: #cbd5e1; }
+.lg-ponto { color: #334155; }
+.lg-card .lg-nukze { padding: 0; }
+
+/* telas baixas: aperta a marca pra caber sem rolar */
+@media (max-height: 760px) {
+  .lg-card { --lg-s: 0.48; }
+  .lg-marca { margin-bottom: 12px; }
+  .lg-titulo { font-size: 1.5rem; margin-top: 6px; }
+  .lg-abas { margin-bottom: 12px; }
+  .lg-rodape { margin-top: 12px; }
+}
+@media (max-height: 660px) {
+  .lg-sub { display: none; }
+  .lg-titulo { margin-bottom: 0; }
+  .lg-form { gap: 8px; }
+  .lg-divisor { margin: 9px 0 !important; }
+  .lg-campo input { height: 44px; }
+  .lg-btn { height: 46px; }
+}
