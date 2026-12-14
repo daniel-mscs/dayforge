@@ -1,0 +1,106 @@
+# Estado do DayForge (atualizado em 14/12/2026)
+
+Arquivo pra começar uma sessão nova sem perder contexto. Leia inteiro antes de mexer.
+
+## O app
+- **DayForge**: app de rotina, treino, dieta, metas, finanças e RPG.
+- Código em `daniel-mscs/dayforge`, pasta `liftlogic-web/` (o repo `liftlogic-web` é antigo e não é mais usado).
+- Stack:
+  - React 19 + Vite
+  - Supabase (auth + banco, com RLS)
+  - Capacitor 8 (Android), appId `com.daniel.dayforge`
+- **Site:** a Vercel publica a `main` sozinha em dois projetos, `mydayforge` e `lift-logic-core`.
+- **Android:** `versionCode 1` / `versionName "1.0"`, minSdk 24, target/compileSdk 36. Por enquanto só existe APK debug (até o v14).
+- **Branch de trabalho:** `ccr-67f60004-tugyw3`. Antes de mexer, atualizar com a main: `git fetch origin main && git merge origin/main`.
+
+## Regras combinadas
+- Responder em português.
+- Só fazer merge na `main` quando o Daniel pedir. Ele costuma querer as duas coisas: site e APK.
+- Supabase:
+  - URL e anon key só como variáveis de build (`VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`). Nunca commitar, nem em `.env`.
+  - Nunca pedir nem usar a service_role.
+  - Não rodar SQL no banco: o Daniel roda os arquivos de `supabase/`.
+- O repo `treinadormathias` é só leitura (de lá vieram as técnicas e as animações de exercício).
+
+## Como gerar o APK
+```
+npx vite build
+npx cap sync android
+cd android && bash gradlew assembleDebug --no-daemon -q
+# sai em android/app/build/outputs/apk/debug/app-debug.apk
+```
+Rodar o gradlew com `bash`, sem `chmod`, pra não mudar o modo do arquivo no git.
+
+## Como testar sem o banco real
+- Build com `VITE_SUPABASE_URL=https://exemplo.supabase.co` e servir o `dist`.
+- Playwright (modelo Pixel 7) interceptando `exemplo.supabase.co`.
+- O mock de auth precisa devolver a sessão completa.
+- Contagem (`count: exact`) precisa do header `access-control-expose-headers: content-range`.
+
+## O que entrou recentemente (todos com merge na main e no site)
+| PR | O quê |
+|----|-------|
+| #16 | Finalizar treino mais rápido; "Como foi seu treino?" com 3 intensidades (kcal = MET × peso × horas); treino guiado com edição de carga (salva pros próximos) e card de dropset; biblioteca com 478 exercícios animados (`public/ex/`, `src/lib/catalogoGifs.js`) |
+| #17 | 10 técnicas avançadas (`src/lib/tecnicas.js`) com tag no card e quadro no treino guiado; personagem do RPG que evolui com o rank (`src/PersonagemRPG.jsx`, mídia em `public/rpg/f1/`) |
+| #18 | Round Timer: tempo de 5 em 5 s até 1 min |
+| #19 | Metas do ano (`src/MetasAno.jsx`, `src/lib/metasAno.js`): tipos `ano:*` na tabela `metas_pessoais`, automáticas (treinos, cardio, estudo, investimento, peso) e manuais (contador e conquista) |
+| #20 | Assinatura "powered by nukze." (`src/PoweredNukze.jsx`, fonte Unbounded empacotada) na forja de abertura, no login e no menu Mais |
+
+Último APK: **DayForge v14** (debug), com tudo acima.
+
+## Pendências antigas
+- O Daniel precisa rodar `supabase/tecnica_exercicio.sql` (coluna `tecnica`). Enquanto não rodar, a técnica fica salva na observação e funciona igual.
+- RPG:
+  - Refazer os vídeos dos níveis 1, 2 e 4 sem a transformação no meio (o Daniel gera no Flow).
+  - Animação de subir de nível usando os clipes de transformação.
+  - Personagem masculino e seletor de visual (loiro, castanho, moreno, cacheado).
+- Ideias de planos (só conversa, nada feito):
+  - Treino grátis, Pro por volta de R$ 9,90/mês, plano Profissional.
+  - Anúncios no grátis, nunca durante treino ou timer.
+  - Vídeo premiado que libera 24 h de Pro.
+
+## Divulgação (feito)
+- Vídeo de apresentação 9:16 de 36 s e story "Em breve disponível" de 19 s, no estilo Modo Flow da skill `nukze-reel-montagem` (repo `daniel-mscs/nukze`).
+- As telas foram capturadas com dados de exemplo.
+- Os arquivos ficaram no scratchpad da sessão. Se precisar de novo, dá pra refazer com os mesmos passos.
+
+---
+
+## PRÓXIMO PLANO: publicar na Google Play
+Ordem sugerida. Conferir as regras atuais no Play Console, porque elas mudam.
+
+### 1. Conta e testes
+- Criar a conta de desenvolvedor no Play Console (taxa única de US$ 25) e fazer a verificação de identidade.
+- Conta pessoal nova: o Google costuma exigir **teste fechado com pelo menos 12 testadores por 14 dias** antes de liberar a produção. Juntar os testadores cedo (amigos, alunos, o professor do Round Timer).
+
+### 2. Build de release assinado
+- Gerar a chave de upload, guardada **fora do repo** e com backup:
+  `keytool -genkey -v -keystore dayforge-upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000`
+- Configurar o `signingConfigs.release` no `android/app/build.gradle`, lendo a senha de `keystore.properties` ou de variáveis de ambiente (nunca commitar senha nem `.jks`).
+- Gerar o bundle `.aab` com `bash gradlew bundleRelease` e ativar o Play App Signing.
+- A cada envio, subir `versionCode` (1, 2, 3...) e `versionName`.
+- Revisar o `minifyEnabled` e tirar `console.log` de debug.
+
+### 3. Exigências de política
+- **Política de privacidade** com URL pública. Ainda não existe: criar uma página (ex.: `/privacidade` no site) dizendo o que é coletado (e-mail, peso, medidas, sono, finanças, treinos), onde fica (Supabase) e como pedir exclusão.
+- **Exclusão de conta**: o Google exige que app com login permita excluir a conta dentro do app e também por um link na web. Conferir se o Perfil já tem isso; se não tiver, implementar (apagar os dados do usuário nas tabelas e a conta no auth, via função segura).
+- **Segurança dos dados (Data safety)**: declarar os dados coletados (conta, saúde e fitness, financeiros), que vão criptografados em trânsito e que o usuário pode pedir exclusão.
+- **Apps de saúde**: o DayForge entra em saúde e fitness, então preencher a declaração de apps de saúde. Sem promessa médica.
+- **Classificação de conteúdo** (questionário IARC) e **público-alvo**: adultos, não crianças.
+- **Permissões**: conferir no manifest final o que as notificações locais pedem (`POST_NOTIFICATIONS`, alarme exato). Alarme exato tem regra própria: usar só se precisar e justificar.
+- **Anúncios**: marcar "não tem" por enquanto. Se entrar AdMob depois, atualizar a declaração.
+
+### 4. Ficha da loja
+- Ícone 512x512 (já existe em `public/pwa-512x512.png`, conferir a qualidade).
+- Imagem de destaque 1024x500 (dá pra montar no estilo do story: forja + "DayForge").
+- Pelo menos 2 prints de celular (melhor 6 a 8): início, rotina, treino, treino guiado, biblioteca, metas do ano, RPG, Round Timer. Já foram capturados com dados de exemplo pro vídeo; refazer em boa resolução.
+- Descrição curta (até 80 caracteres) e descrição completa (até 4000).
+- Categoria: Saúde e fitness. E-mail de contato.
+
+### 5. Antes de enviar
+- Testar o `.aab` instalado (teste interno) num celular real: login, cadastro, treino, notificações, uso offline.
+- Conferir que o "powered by nukze." abre o navegador, sem quebrar o app.
+- Depois: teste fechado, juntar os 12 testadores, esperar 14 dias e pedir acesso à produção.
+
+### Ideia paralela
+- O **Round Timer** já existe como app separado (`com.daniel.roundtimer`). Pode ir pra loja depois com o mesmo processo.
