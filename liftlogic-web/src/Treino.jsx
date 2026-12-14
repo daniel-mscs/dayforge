@@ -1649,6 +1649,10 @@ function Treino({ logout, user, abrirPerfil, onAbrirPerfilConcluido }) {
     setModalResumo(null);
     setTreinando(false);
     setTempoTotal(0);
+    // Fecha o treino guiado junto (se o descanso estava rolando, zerar ele
+    // com o guiado minimizado fazia o guiado reabrir sozinho)
+    setModalDescanso(null);
+    setModalMinimizado(false);
     cancelarDescanso();
     setConcluidos({});
     setPulados({});
@@ -2534,7 +2538,7 @@ function Treino({ logout, user, abrirPerfil, onAbrirPerfilConcluido }) {
       )}
 
       {/* ── Modal de exercício / descanso ── */}
-      {modalDescanso && !modalMinimizado && (
+      {modalDescanso && !modalMinimizado && !modalResumo && (
         <ModalDescanso
           modalDescanso={modalDescanso}
           descanso={descanso}
