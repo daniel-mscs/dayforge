@@ -44,7 +44,7 @@ function AnimacaoGuiada({ url, nome }) {
     <div
       style={{
         flex: "1 1 0",
-        minHeight: 70,
+        minHeight: 56,
         display: "flex",
         flexDirection: "column",
         alignItems: "center",
@@ -119,12 +119,12 @@ function CampoCarga({ valor, onAplicar }) {
       }}
       onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
       style={{
-        width: 58,
-        padding: "4px 2px",
-        textAlign: "center",
-        fontSize: 17,
+        width: 64,
+        padding: "2px 0",
+        textAlign: "right",
+        fontSize: 22,
         fontWeight: 800,
-        color: "#f1f5f9",
+        color: "inherit",
         background: "transparent",
         border: "none",
         borderBottom: "1px dashed rgba(165,180,252,0.5)",
@@ -132,6 +132,100 @@ function CampoCarga({ valor, onAplicar }) {
         boxShadow: "none",
       }}
     />
+  );
+}
+
+// Carga: atual à esquerda, − / + no meio, como vai ficar à direita e as
+// repetições embaixo. A "atual" é a de quando abriu o exercício/série (o
+// key do componente muda a cada um). A nova fica salva pros próximos treinos.
+function PainelCarga({
+  cargaAlvo,
+  mudarCarga,
+  repAlvo,
+  repsPorSerie,
+  cargaPorSerie,
+}) {
+  const [cargaInicial] = useState(cargaAlvo);
+  const passo = (sobe) =>
+    Number(cargaAlvo) < 10 || (!sobe && Number(cargaAlvo) <= 10) ? 1 : 2.5;
+  const tendencia =
+    Number(cargaAlvo) > Number(cargaInicial)
+      ? "sobe"
+      : Number(cargaAlvo) < Number(cargaInicial)
+        ? "desce"
+        : "";
+  return (
+    <div className="guiado-carga">
+      <div className="guiado-carga-linha">
+        <div className="guiado-carga-col">
+          <span className="guiado-carga-rot">ATUAL</span>
+          <span className="guiado-carga-atual">
+            {fmtKg(cargaInicial)} <small>kg</small>
+          </span>
+        </div>
+        <div className="guiado-carga-botoes">
+          <button
+            type="button"
+            onClick={() => mudarCarga(Number(cargaAlvo || 0) - passo(false))}
+            aria-label="Diminuir carga"
+          >
+            −
+          </button>
+          <button
+            type="button"
+            onClick={() => mudarCarga(Number(cargaAlvo || 0) + passo(true))}
+            aria-label="Aumentar carga"
+          >
+            +
+          </button>
+        </div>
+        <div className="guiado-carga-col dir">
+          <span className="guiado-carga-rot">VAI FICAR</span>
+          <span className={`guiado-carga-nova ${tendencia}`}>
+            <CampoCarga valor={cargaAlvo} onAplicar={mudarCarga} />
+            <small>kg</small>
+          </span>
+        </div>
+      </div>
+      <div className="guiado-carga-reps">
+        <b>{repAlvo} reps</b>
+        {repsPorSerie && repsPorSerie.length > 0 && (
+          <span>({repsPorSerie.join("-")})</span>
+        )}
+        {cargaPorSerie && cargaPorSerie.length > 0 && (
+          <span>· cargas {cargaPorSerie.join("-")} kg</span>
+        )}
+      </div>
+    </div>
+  );
+}
+
+// "Parar aqui": pede confirmação antes, pra não encerrar o exercício
+// com um toque sem querer.
+function BotaoPararAqui({ feitas, total, onConfirmar }) {
+  const [confirmando, setConfirmando] = useState(false);
+  if (!confirmando)
+    return (
+      <button
+        type="button"
+        className="guiado-parar"
+        onClick={() => setConfirmando(true)}
+      >
+        Parar aqui e marcar como concluído ({feitas}/{total} séries)
+      </button>
+    );
+  return (
+    <div className="guiado-parar confirmando" role="alertdialog">
+      <span>
+        Encerrar com {feitas}/{total} séries?
+      </span>
+      <button type="button" onClick={() => setConfirmando(false)}>
+        Não
+      </button>
+      <button type="button" className="sim" onClick={onConfirmar}>
+        Sim, encerrar
+      </button>
+    </div>
   );
 }
 
@@ -442,96 +536,14 @@ export default function ModalDescanso({
           url={gifDoExercicio?.(exAtual.id ? exAtual : { nome: modalDescanso.nomeEx })?.url}
           nome={modalDescanso.nomeEx}
         />
-        <div
-          style={{
-            display: "inline-flex",
-            alignItems: "center",
-            gap: 8,
-            background: "rgba(255,255,255,0.04)",
-            border: "1px solid rgba(255,255,255,0.06)",
-            borderRadius: 12,
-            padding: "6px 14px",
-            marginBottom: 12,
-          }}
-        >
-          {/* Carga editável: muda aqui e fica salva pros próximos treinos */}
-          <button
-            type="button"
-            onClick={() =>
-              mudarCarga(
-                Number(cargaAlvo || 0) - (Number(cargaAlvo) < 10 ? 1 : 2.5),
-              )
-            }
-            aria-label="Diminuir carga"
-            style={{
-              width: 30,
-              height: 30,
-              borderRadius: 9,
-              border: "1px solid rgba(255,255,255,0.1)",
-              background: "rgba(255,255,255,0.05)",
-              color: "#e2e8f0",
-              fontSize: 18,
-              fontWeight: 800,
-              cursor: "pointer",
-              lineHeight: 1,
-            }}
-          >
-            −
-          </button>
-          <CampoCarga valor={cargaAlvo} onAplicar={mudarCarga} />
-          <span style={{ fontSize: 13, color: "#94a3b8", fontWeight: 700 }}>
-            kg
-          </span>
-          <button
-            type="button"
-            onClick={() =>
-              mudarCarga(
-                Number(cargaAlvo || 0) + (Number(cargaAlvo) < 10 ? 1 : 2.5),
-              )
-            }
-            aria-label="Aumentar carga"
-            style={{
-              width: 30,
-              height: 30,
-              borderRadius: 9,
-              border: "1px solid rgba(255,255,255,0.1)",
-              background: "rgba(255,255,255,0.05)",
-              color: "#e2e8f0",
-              fontSize: 18,
-              fontWeight: 800,
-              cursor: "pointer",
-              lineHeight: 1,
-            }}
-          >
-            +
-          </button>
-          {cargaPorSerie && cargaPorSerie.length > 0 && (
-            <span
-              style={{
-                fontSize: 10,
-                color: "#475569",
-                fontWeight: 600,
-              }}
-            >
-              ({cargaPorSerie.join("-")})
-            </span>
-          )}
-          <span style={{ color: "#334155" }}>·</span>
-          <span style={{ fontSize: 14, color: "#10b981", fontWeight: 800 }}>
-            {repAlvo} reps
-          </span>
-          {repsPorSerie && repsPorSerie.length > 0 && (
-            <span
-              style={{
-                fontSize: 10,
-                color: "#475569",
-                fontWeight: 600,
-              }}
-            >
-              ({repsPorSerie.join("-")})
-            </span>
-          )}
-        </div>
+        <PainelCarga
+          key={`${modalDescanso.exId}-${serieIdxCarga}`}
+          cargaAlvo={cargaAlvo}
+          mudarCarga={mudarCarga}
+          repAlvo={repAlvo}
+          repsPorSerie={repsPorSerie}
+          cargaPorSerie={cargaPorSerie}
+        />
 
         <div
           className="guiado-secundario"
@@ -1040,8 +1052,11 @@ export default function ModalDescanso({
 
         {modalDescanso.serieAtual > 0 &&
           modalDescanso.serieAtual < modalDescanso.totalSeries && (
-            <button
-              onClick={() => {
+            <BotaoPararAqui
+              key={`parar-${modalDescanso.exId}`}
+              feitas={modalDescanso.serieAtual}
+              total={modalDescanso.totalSeries}
+              onConfirmar={() => {
                 setConcluidos((prev) => ({
                   ...prev,
                   [modalDescanso.exId]: true,
@@ -1054,22 +1069,7 @@ export default function ModalDescanso({
                   setModalDescanso(null);
                 }
               }}
-              style={{
-                width: "100%",
-                background: "transparent",
-                border: "1px dashed rgba(148,163,184,0.35)",
-                borderRadius: 12,
-                color: "#94a3b8",
-                fontSize: 12,
-                fontWeight: 600,
-                padding: "10px 0",
-                cursor: "pointer",
-                marginBottom: 10,
-              }}
-            >
-              Parar aqui e marcar como concluído ({modalDescanso.serieAtual}/
-              {modalDescanso.totalSeries} séries)
-            </button>
+            />
           )}
 
         {pendentes.length > 0 && (

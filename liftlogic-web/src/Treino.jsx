@@ -119,25 +119,73 @@ const IMPORTS_TELAS = {
   BibliotecaGifs: () => import("./BibliotecaGifs"),
 };
 
-// Escolha da técnica avançada (drop-set, rest-pause...) com a explicação
+// Escolha da técnica avançada (drop-set, rest-pause...): abre uma lista
+// com o que é cada técnica, pra escolher sabendo o que vai fazer.
 function SeletorTecnica({ valor, onChange }) {
+  const [aberto, setAberto] = useState(false);
   const t = TECNICAS[valor];
+  const escolher = (id) => {
+    onChange(id);
+    setAberto(false);
+  };
   return (
-    <div>
+    <div className="tec-sel">
       <label style={{ fontSize: 11, color: "#64748b", marginBottom: 4 }}>
         Técnica
       </label>
-      <select value={valor || ""} onChange={(e) => onChange(e.target.value)}>
-        {OPCOES_TECNICA.map(([id, nome]) => (
-          <option key={id} value={id}>
-            {id ? `${TECNICAS[id].emoji} ${nome}` : nome}
-          </option>
-        ))}
-      </select>
-      {t && (
+      <button
+        type="button"
+        className="tec-sel-botao"
+        aria-expanded={aberto}
+        onClick={() => setAberto((a) => !a)}
+        style={t ? { borderColor: `${t.cor}80` } : undefined}
+      >
+        <span>{t ? `${t.emoji} ${t.nome}` : "Normal (sem técnica)"}</span>
+        <span className="tec-sel-seta">{aberto ? "▴" : "▾"}</span>
+      </button>
+      {t && !aberto && (
         <div style={{ fontSize: 11, color: t.cor, marginTop: 4 }}>
           {t.dica}
           {t.quando === "ultima" ? " (na última série)" : ""}
+        </div>
+      )}
+      {aberto && (
+        <div className="tec-sel-lista" role="listbox">
+          {OPCOES_TECNICA.map(([id, nome]) => {
+            const info = TECNICAS[id];
+            const ativo = (valor || "") === id;
+            return (
+              <button
+                key={id || "normal"}
+                type="button"
+                role="option"
+                aria-selected={ativo}
+                className={`tec-sel-item ${ativo ? "ativo" : ""}`}
+                style={info ? { "--tec-cor": info.cor } : undefined}
+                onClick={() => escolher(id)}
+              >
+                <span className="tec-sel-emoji">{info ? info.emoji : "🏋️"}</span>
+                <span className="tec-sel-texto">
+                  <b>
+                    {nome}
+                    {info && (
+                      <small>
+                        {info.quando === "ultima"
+                          ? "só na última série"
+                          : "em todas as séries"}
+                      </small>
+                    )}
+                  </b>
+                  <span>
+                    {info
+                      ? info.dica
+                      : "Séries normais, sem técnica avançada."}
+                  </span>
+                </span>
+                {ativo && <span className="tec-sel-check">✓</span>}
+              </button>
+            );
+          })}
         </div>
       )}
     </div>
@@ -263,7 +311,10 @@ function ExercicioCard({
   corSuperset,
   onDuplicar,
   onVerGif,
+  gifDoExercicio,
 }) {
+  const [gifAberto, setGifAberto] = useState(false);
+  const gif = gifAberto ? gifDoExercicio?.(ex) : null;
   const {
     attributes,
     listeners,
@@ -398,9 +449,16 @@ function ExercicioCard({
           </div>
         )}
         <div className="exercise-details">
-          <h3>{ex.nome}</h3>
+          <h3
+            onClick={() => setGifAberto((a) => !a)}
+            style={{ cursor: "pointer" }}
+            title="Ver o movimento"
+          >
+            {ex.nome}
+          </h3>
           <button
-            onClick={() => onVerGif(ex)}
+            onClick={() => setGifAberto((a) => !a)}
+            aria-expanded={gifAberto}
             style={{
               background: "none",
               border: "none",
@@ -412,8 +470,31 @@ function ExercicioCard({
               marginBottom: 6,
             }}
           >
-            🎬 Ver movimento
+            {gifAberto ? "🎬 Esconder movimento ▴" : "🎬 Ver movimento ▾"}
           </button>
+          {gifAberto && (
+            <div className="card-gif">
+              {gif ? (
+                <MidiaExercicio
+                  url={gif.url}
+                  alt={ex.nome}
+                  onClick={() => setGifAberto(false)}
+                  style={{ width: "100%", maxHeight: 260, borderRadius: 12 }}
+                />
+              ) : (
+                <div className="card-gif-vazio">
+                  Ainda sem animação pra esse exercício.
+                </div>
+              )}
+              <button
+                type="button"
+                className="card-gif-trocar"
+                onClick={() => onVerGif(ex)}
+              >
+                {gif ? "Trocar animação" : "Escolher animação"}
+              </button>
+            </div>
+          )}
           {ex.superset_id && (
             <div
               style={{
@@ -4995,41 +5076,57 @@ Puxada frontal 4x10
                               overflow: "hidden",
                             }}
                           >
-                            {sugestoesExercicio.map((preset) => (
-                              <button
-                                key={
-                                  (preset.gif_url ? "g-" : "p-") + preset.nome
-                                }
-                                type="button"
-                                onMouseDown={(e) => e.preventDefault()}
-                                onClick={() =>
-                                  selecionarExercicioPreset(preset)
-                                }
-                                style={{
-                                  display: "flex",
-                                  justifyContent: "space-between",
-                                  width: "100%",
-                                  background: "transparent",
-                                  border: "none",
-                                  borderBottom: "1px solid #ffffff0d",
-                                  color: "#f8fafc",
-                                  fontSize: 13,
-                                  padding: "10px 12px",
-                                  cursor: "pointer",
-                                  textAlign: "left",
-                                }}
-                              >
-                                <span>
-                                  {preset.gif_url ? "🎬 " : ""}
-                                  {preset.nome}
-                                </span>
-                                <span
-                                  style={{ color: "#64748b", fontSize: 11 }}
-                                >
-                                  {preset.grupo_muscular}
-                                </span>
-                              </button>
-                            ))}
+                            {(() => {
+                              const comGif = sugestoesExercicio.filter(
+                                (p) => p.gif_url,
+                              );
+                              const semGif = sugestoesExercicio.filter(
+                                (p) => !p.gif_url,
+                              );
+                              return (
+                                <>
+                                  {comGif.length > 0 && (
+                                    <div
+                                      className={`sug-gifs ${comGif.length === 1 ? "um" : ""}`}
+                                    >
+                                      {comGif.map((preset) => (
+                                        <button
+                                          key={"g-" + preset.nome}
+                                          type="button"
+                                          className="sug-gif"
+                                          onMouseDown={(e) => e.preventDefault()}
+                                          onClick={() =>
+                                            selecionarExercicioPreset(preset)
+                                          }
+                                        >
+                                          <MidiaExercicio
+                                            url={preset.gif_url}
+                                            alt={preset.nome}
+                                            style={{ width: "100%", borderRadius: 10 }}
+                                          />
+                                          <b>{preset.nome}</b>
+                                          <small>{preset.grupo_muscular}</small>
+                                        </button>
+                                      ))}
+                                    </div>
+                                  )}
+                                  {semGif.map((preset) => (
+                                    <button
+                                      key={"p-" + preset.nome}
+                                      type="button"
+                                      className="sug-texto"
+                                      onMouseDown={(e) => e.preventDefault()}
+                                      onClick={() =>
+                                        selecionarExercicioPreset(preset)
+                                      }
+                                    >
+                                      <span>{preset.nome}</span>
+                                      <small>{preset.grupo_muscular}</small>
+                                    </button>
+                                  ))}
+                                </>
+                              );
+                            })()}
                           </div>
                         )}
                       </div>
@@ -5479,6 +5576,7 @@ Puxada frontal 4x10
                             corSuperset={corSuperset}
                             onDuplicar={(ex) => setModalDuplicar(ex)}
                             onVerGif={(ex) => setModalGif({ ex })}
+                            gifDoExercicio={gifDoExercicio}
                           />
                         ))}
                       </SortableContext>
