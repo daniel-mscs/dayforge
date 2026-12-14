@@ -5301,3 +5301,7 @@ input[type="radio"] {
 .pnk i { font-style: normal; color: #2dd4bf; -webkit-text-fill-color: #2dd4bf; }
 @keyframes pnk-flui { to { background-position: 300% center; } }
 @media (prefers-reduced-motion: reduce) { .pnk b { animation: none; } }
+
+/* Login com Google */
+.login-google { width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 13px; border-radius: 12px; border: 1px solid #ffffff1f; background: #fff; color: #1f2937; font-weight: 700; font-size: 15px; cursor: pointer; }
+.login-google:disabled { opacity: .7; cursor: default; }
