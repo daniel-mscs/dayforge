@@ -1,3 +1,4 @@
+import { SITE_URL } from "./lib/site";
 import React from "react";
 import { toast } from "./lib/toast";
 import NotificacoesTab from "./NotificacoesTab";
@@ -541,7 +542,7 @@ export default function PerfilTab({
             onExcluida={() => window.location.reload()}
           />
           <a
-            href="https://dayforge-web.vercel.app/privacidade"
+            href={`${SITE_URL}/privacidade`}
             target="_blank"
             rel="noreferrer"
             style={{

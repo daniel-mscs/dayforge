@@ -1595,7 +1595,7 @@ export default function Stats({ user }) {
                     letterSpacing: "0.06em",
                   }}
                 >
-                  dayforge-web.vercel.app
+                  dayforge.nukze.com.br
                 </div>
               </div>
               <button

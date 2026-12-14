@@ -1,10 +1,13 @@
+import { SITE_URL } from "../lib/site";
 import PoweredNukze from "../PoweredNukze";
-import React, { useState } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { supabase } from "../lib/supabase";
 import {
   entrarComGoogle,
   googleDisponivel,
   foiCancelado,
+  usarBotaoOficial,
+  renderizarBotaoGoogle,
 } from "../lib/loginGoogle";
 
 export default function Login({ onLoginSuccess }) {
@@ -23,6 +26,19 @@ export default function Login({ onLoginSuccess }) {
   const [resetSent, setResetSent] = useState(false);
   const [resetLoading, setResetLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  // Site: botão oficial do Google; se não carregar, fica o botão próprio
+  const caixaGoogle = useRef(null);
+  const [botaoOficial, setBotaoOficial] = useState(usarBotaoOficial);
+  useEffect(() => {
+    if (!botaoOficial || !caixaGoogle.current) return;
+    renderizarBotaoGoogle(caixaGoogle.current, {
+      onSessao: (sessao) => sessao && onLoginSuccess(sessao),
+      onErro: (err) =>
+        setErro("Não consegui entrar com o Google: " + (err?.message || err)),
+    }).then((ok) => {
+      if (!ok) setBotaoOficial(false);
+    });
+  }, [botaoOficial, onLoginSuccess]);
 
   const handleGoogle = async () => {
     if (googleLoading) return;
@@ -153,7 +169,7 @@ export default function Login({ onLoginSuccess }) {
     let error = null;
     try {
       ({ error } = await supabase.auth.resetPasswordForEmail(emailLimpo(), {
-        redirectTo: "https://dayforge-web.vercel.app/reset-password",
+        redirectTo: `${SITE_URL}/reset-password`,
       }));
     } catch (err) {
       error = err;
@@ -249,6 +265,13 @@ export default function Login({ onLoginSuccess }) {
 
         {googleDisponivel() && (
           <>
+            {botaoOficial ? (
+              <div
+                ref={caixaGoogle}
+                className="login-google-oficial"
+                aria-label="Continuar com Google"
+              />
+            ) : (
             <button
               type="button"
               className="login-google"
@@ -263,6 +286,7 @@ export default function Login({ onLoginSuccess }) {
               </svg>
               {googleLoading ? "Abrindo o Google..." : "Continuar com Google"}
             </button>
+            )}
             <div className="login-divider" style={{ margin: "14px 0" }}>
               <span>ou com e-mail</span>
             </div>
@@ -508,7 +532,7 @@ export default function Login({ onLoginSuccess }) {
 
         <p className="login-footer">Construa hábitos. Forje resultados. 🔥</p>
         <a
-          href="https://dayforge-web.vercel.app/privacidade"
+          href={`${SITE_URL}/privacidade`}
           target="_blank"
           rel="noreferrer"
           style={{ display: "block", textAlign: "center", fontSize: 12, color: "#475569", margin: "4px 0 10px" }}

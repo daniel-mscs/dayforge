@@ -87,3 +87,12 @@ O botão "Continuar com Google" só aparece quando o build tem `VITE_GOOGLE_WEB_
 6. APK: buildar com a mesma variável.
 
 O SHA-1 da chave de debug muda a cada ambiente novo; para o APK da loja vale o SHA-1 da chave de assinatura do Play.
+
+## Domínio próprio: dayforge.nukze.com.br (pro Google mostrar "DayForge")
+O site agora entra com o botão oficial do Google (token direto, sem redirecionar pelo Supabase), então a tela do Google mostra o domínio do site. Para mostrar o nome "DayForge", o domínio precisa ser nosso e a marca verificada.
+1. Vercel → projeto `mydayforge` → Settings → Domains → Add `dayforge.nukze.com.br`. A Vercel mostra o registro DNS (normalmente CNAME `dayforge` → `cname.vercel-dns.com`).
+2. No DNS do nukze.com.br: criar esse CNAME. Esperar a Vercel marcar "Valid Configuration".
+3. Supabase → Authentication → URL Configuration: Site URL `https://dayforge.nukze.com.br`; Redirect URLs: `https://dayforge.nukze.com.br/**` (manter o `dayforge-web.vercel.app/**`).
+4. Google Cloud → Clientes → cliente Web → Origens JavaScript autorizadas: adicionar `https://dayforge.nukze.com.br`.
+5. Google Cloud → Branding: página inicial `https://dayforge.nukze.com.br`, política `https://dayforge.nukze.com.br/privacidade`, domínio autorizado `nukze.com.br`. Verificar a posse do nukze.com.br no Google Search Console (registro TXT no DNS). Depois, "Verificar marca" (alguns dias).
+6. Os links do app (privacidade, redefinir senha) já apontam pro novo domínio (`src/lib/site.js`): só publicar depois dos passos 1 e 2.
