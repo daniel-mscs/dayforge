@@ -10,7 +10,7 @@ Arquivo pra começar uma sessão nova sem perder contexto. Leia inteiro antes de
   - Supabase (auth + banco, com RLS)
   - Capacitor 8 (Android), appId `com.daniel.dayforge`
 - **Site:** a Vercel publica a `main` sozinha em dois projetos, `mydayforge` e `lift-logic-core`.
-- **Android:** `versionCode 1` / `versionName "1.0"`, minSdk 24, target/compileSdk 36. Por enquanto só existe APK debug (até o v14).
+- **Android:** `versionCode 2` / `versionName "1.1"`, minSdk 24, target/compileSdk 36. APK debug até o v15. Release assinado já configurado (ver `PLAYSTORE.md`).
 - **Branch de trabalho:** `ccr-67f60004-tugyw3`. Antes de mexer, atualizar com a main: `git fetch origin main && git merge origin/main`.
 
 ## Regras combinadas
@@ -46,7 +46,12 @@ Rodar o gradlew com `bash`, sem `chmod`, pra não mudar o modo do arquivo no git
 | #19 | Metas do ano (`src/MetasAno.jsx`, `src/lib/metasAno.js`): tipos `ano:*` na tabela `metas_pessoais`, automáticas (treinos, cardio, estudo, investimento, peso) e manuais (contador e conquista) |
 | #20 | Assinatura "powered by nukze." (`src/PoweredNukze.jsx`, fonte Unbounded empacotada) na forja de abertura, no login e no menu Mais |
 
-Último APK: **DayForge v14** (debug), com tudo acima.
+| #22 | Play Store: exclusão de conta (Perfil e `/excluir-conta`, função `supabase/excluir_conta.sql`), `/privacidade`, assinatura do release, build sem console.log, splash base (lint do release). Treino guiado em tela cheia sem rolagem, com a animação do exercício ocupando o espaço livre (`AnimacaoGuiada` em `ModalDescanso.jsx`). `MidiaExercicio` com caixa quadrada de tamanho garantido. RPG: personagem menor e sem XP repetido |
+
+Último APK: **DayForge v15** (debug), com tudo acima.
+
+## Como pegar as variáveis do Supabase pro build
+A anon key é pública (vai no JS do site). Se não tiver, dá pra ler do site publicado `dayforge-web.vercel.app` (host liberado no ambiente "dayforge") e guardar num arquivo FORA do repo. O Android SDK não vem no container: baixar de `dl.google.com` (cmdline-tools + `platforms;android-36` + `build-tools;36.0.0`) em `/root/android-sdk` e criar `android/local.properties` com `sdk.dir`.
 
 ## Pendências antigas
 - O Daniel precisa rodar `supabase/tecnica_exercicio.sql` (coluna `tecnica`). Enquanto não rodar, a técnica fica salva na observação e funciona igual.
@@ -67,6 +72,8 @@ Rodar o gradlew com `bash`, sem `chmod`, pra não mudar o modo do arquivo no git
 ---
 
 ## PRÓXIMO PLANO: publicar na Google Play
+Feito no código (#22): exclusão de conta, política de privacidade, release assinado, versão 2/1.1, permissões conferidas (sem alarme exato). Respostas pro Console em `PLAYSTORE.md`.
+Falta do Daniel: rodar `supabase/excluir_conta.sql`, criar a conta no Console, gerar a chave de upload, definir o e-mail de contato (`EMAIL_CONTATO` em `src/pages/Legal.jsx`), imagens da loja, testadores.
 Ordem sugerida. Conferir as regras atuais no Play Console, porque elas mudam.
 
 ### 1. Conta e testes
