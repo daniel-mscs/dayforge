@@ -5772,3 +5772,48 @@ input[type="radio"] {
   cursor: pointer;
 }
 .sug-texto small { color: #64748b; font-size: 11px; flex-shrink: 0; }
+
+/* ── RPG: trilha de evolução (substitui os equipamentos) ── */
+.rpg-trilha { display: flex; flex-direction: column; gap: 8px; }
+.rpg-trilha-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: #05070d;
+  border: 1px solid #ffffff0d;
+}
+.rpg-trilha-item.liberado { border-color: color-mix(in srgb, var(--rank-cor) 35%, transparent); }
+.rpg-trilha-item.atual {
+  border-color: var(--rank-cor);
+  box-shadow: 0 0 14px -4px var(--rank-cor);
+  background: color-mix(in srgb, var(--rank-cor) 10%, #05070d);
+}
+.rpg-trilha-img {
+  position: relative;
+  width: 46px;
+  height: 64px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #0b0e1a;
+}
+.rpg-trilha-img img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.rpg-trilha-item:not(.liberado) .rpg-trilha-img img { filter: grayscale(1) brightness(0.45) blur(1.5px); }
+.rpg-trilha-cadeado { position: absolute; inset: 0; margin: auto; color: #94a3b8; }
+.rpg-trilha-texto { flex: 1; min-width: 0; }
+.rpg-trilha-rank { font-size: 12.5px; color: #cbd5e1; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.rpg-trilha-rank b { color: var(--rank-cor); }
+.rpg-trilha-tag {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--rank-cor);
+  color: #05070d;
+}
+.rpg-trilha-ganho { font-size: 12px; color: #f8fafc; margin-top: 2px; }
+.rpg-trilha-xp { font-size: 10.5px; color: #64748b; margin-top: 2px; }
+.rpg-trilha-item.liberado .rpg-trilha-xp { color: #10b981; }
