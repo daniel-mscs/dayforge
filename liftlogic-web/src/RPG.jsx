@@ -82,14 +82,15 @@ const NIVEIS = [
   },
 ];
 
-const ITENS = [
-  { id: "espada", nome: "Lâmina do Caçador", icon: Swords, nivel: 1 },
-  { id: "escudo", nome: "Escudo Espectral", icon: Shield, nivel: 2 },
-  { id: "capacete", nome: "Elmo de Ferro", icon: Lock, nivel: 3 },
-  { id: "capa", nome: "Manto das Sombras", icon: Sparkles, nivel: 3 },
-  { id: "coroa", nome: "Coroa do Monarca", icon: Crown, nivel: 4 },
-  { id: "asas", nome: "Asas Etéreas", icon: Sparkles, nivel: 5 },
-];
+// O que cada rank traz pra personagem (as imagens em public/rpg/f1/n<nivel>)
+const GANHOS = {
+  1: "Lâmina do Caçador",
+  2: "Armadura de couro e Escudo Espectral",
+  3: "Elmo de Ferro e Manto das Sombras",
+  4: "Coroa sombria e armadura rúnica",
+  5: "Asas Etéreas",
+  6: "Tudo em ouro: o Monarca",
+};
 
 const CORES_SISTEMA = [
   "#818cf8",
@@ -254,13 +255,6 @@ export default function RPG({ user, xpExterno }) {
     toast("Configuração salva!", "success");
   };
 
-  const toggleItem = (itemId) => {
-    setItensSel((prev) =>
-      prev.includes(itemId)
-        ? prev.filter((i) => i !== itemId)
-        : [...prev, itemId],
-    );
-  };
 
   const enviarPedido = async (alvoId) => {
     await enviarPedidoAmizade(user.id, alvoId);
@@ -649,84 +643,34 @@ export default function RPG({ user, xpExterno }) {
             <span className="sl-corner-bl" />
             <span className="sl-corner-br" />
             <div className="sl-title" style={{ marginBottom: 12 }}>
-              [ EQUIPAMENTOS ]
+              [ EVOLUÇÃO ]
             </div>
-            <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-              {ITENS.map((item) => {
-                const desbloqueado = nivelAtual.nivel >= item.nivel;
-                const equipado = itensSel.includes(item.id);
-                const Icon = item.icon;
+            <div className="rpg-trilha">
+              {NIVEIS.map((n) => {
+                const liberado = nivelAtual.nivel >= n.nivel;
+                const atual = nivelAtual.nivel === n.nivel;
                 return (
                   <div
-                    key={item.id}
-                    style={{
-                      display: "flex",
-                      alignItems: "center",
-                      justifyContent: "space-between",
-                      background: "#05070d",
-                      border: `1px solid ${equipado ? corSel + "55" : "#ffffff0d"}`,
-                      borderRadius: 10,
-                      padding: "10px 14px",
-                      opacity: desbloqueado ? 1 : 0.4,
-                    }}
+                    key={n.nivel}
+                    className={`rpg-trilha-item ${liberado ? "liberado" : ""} ${atual ? "atual" : ""}`}
+                    style={{ "--rank-cor": n.cor }}
                   >
-                    <div
-                      style={{ display: "flex", alignItems: "center", gap: 10 }}
-                    >
-                      <Icon
-                        size={18}
-                        color={equipado ? corSel : "#64748b"}
-                        style={
-                          equipado
-                            ? { filter: `drop-shadow(0 0 6px ${corSel})` }
-                            : undefined
-                        }
-                      />
-                      <div>
-                        <div
-                          style={{
-                            fontSize: 13,
-                            fontWeight: 600,
-                            color: "#f8fafc",
-                          }}
-                        >
-                          {item.nome}
-                        </div>
-                        <div style={{ fontSize: 11, color: "#64748b" }}>
-                          Requer RANK{" "}
-                          {NIVEIS.find((n) => n.nivel === item.nivel)?.letra}
-                        </div>
+                    <div className="rpg-trilha-img">
+                      <img src={`/rpg/f1/n${n.nivel}.webp`} alt="" loading="lazy" />
+                      {!liberado && <Lock size={14} className="rpg-trilha-cadeado" />}
+                    </div>
+                    <div className="rpg-trilha-texto">
+                      <div className="rpg-trilha-rank">
+                        <b>Rank {n.letra}</b> · {n.nome}
+                        {atual && <span className="rpg-trilha-tag">VOCÊ</span>}
+                      </div>
+                      <div className="rpg-trilha-ganho">{GANHOS[n.nivel]}</div>
+                      <div className="rpg-trilha-xp">
+                        {liberado
+                          ? "Liberado"
+                          : `${n.xpMin.toLocaleString("pt-BR")} XP · faltam ${(n.xpMin - xp).toLocaleString("pt-BR")}`}
                       </div>
                     </div>
-                    {desbloqueado ? (
-                      <button
-                        onClick={() => toggleItem(item.id)}
-                        style={{
-                          background: equipado ? corSel : "#151a2c",
-                          border: `1px solid ${equipado ? corSel : "#ffffff1a"}`,
-                          borderRadius: 8,
-                          color: equipado ? "#05070d" : "#64748b",
-                          fontSize: 11,
-                          fontWeight: 700,
-                          padding: "4px 12px",
-                          cursor: "pointer",
-                        }}
-                      >
-                        {equipado ? "Equipado" : "Equipar"}
-                      </button>
-                    ) : (
-                      <span
-                        style={{
-                          fontSize: 11,
-                          color: "#475569",
-                          display: "flex",
-                          alignItems: "center",
-                          gap: 4,
-                        }}
-                      >
-                        <Lock size={11} /> Bloqueado
-                      </span>
-                    )}
                   </div>
                 );
               })}

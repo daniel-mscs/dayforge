@@ -5772,3 +5772,258 @@ input[type="radio"] {
   cursor: pointer;
 }
 .sug-texto small { color: #64748b; font-size: 11px; flex-shrink: 0; }
+
+/* ── RPG: trilha de evolução (substitui os equipamentos) ── */
+.rpg-trilha { display: flex; flex-direction: column; gap: 8px; }
+.rpg-trilha-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: #05070d;
+  border: 1px solid #ffffff0d;
+}
+.rpg-trilha-item.liberado { border-color: color-mix(in srgb, var(--rank-cor) 35%, transparent); }
+.rpg-trilha-item.atual {
+  border-color: var(--rank-cor);
+  box-shadow: 0 0 14px -4px var(--rank-cor);
+  background: color-mix(in srgb, var(--rank-cor) 10%, #05070d);
+}
+.rpg-trilha-img {
+  position: relative;
+  width: 46px;
+  height: 64px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #0b0e1a;
+}
+.rpg-trilha-img img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.rpg-trilha-item:not(.liberado) .rpg-trilha-img img { filter: grayscale(1) brightness(0.45) blur(1.5px); }
+.rpg-trilha-cadeado { position: absolute; inset: 0; margin: auto; color: #94a3b8; }
+.rpg-trilha-texto { flex: 1; min-width: 0; }
+.rpg-trilha-rank { font-size: 12.5px; color: #cbd5e1; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.rpg-trilha-rank b { color: var(--rank-cor); }
+.rpg-trilha-tag {
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: var(--rank-cor);
+  color: #05070d;
+}
+.rpg-trilha-ganho { font-size: 12px; color: #f8fafc; margin-top: 2px; }
+.rpg-trilha-xp { font-size: 10.5px; color: #64748b; margin-top: 2px; }
+.rpg-trilha-item.liberado .rpg-trilha-xp { color: #10b981; }
+
+/* ══════════════════════════════════════
+   MACROS — abas e Dieta programada
+══════════════════════════════════════ */
+.macros-abas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  background: #151922;
+  border: 1px solid #ffffff0d;
+}
+.macros-abas button {
+  padding: 9px 0;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: #7c879b;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.macros-abas button.ativa { background: #6366f1; color: #fff; box-shadow: 0 4px 14px #6366f155; }
+
+.dp { display: flex; flex-direction: column; gap: 12px; }
+.dp-card {
+  background: #151a24;
+  border: 1px solid #ffffff0d;
+  border-radius: 16px;
+  padding: 14px;
+}
+.dp-titulo { font-size: 14px; font-weight: 800; color: #f8fafc; margin-bottom: 10px; }
+.dp-sub { font-size: 12px; color: #7c879b; }
+.dp-linha { display: flex; gap: 8px; align-items: flex-end; flex-wrap: wrap; }
+.dp-campo { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 140px; }
+.dp-campo > span { font-size: 11px; color: #64748b; font-weight: 700; }
+.dp input[type="date"],
+.dp input[type="text"],
+.dp select {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid #ffffff14;
+  background: #1f2533;
+  color: #f8fafc;
+  font-size: 14px;
+}
+.dp-chips { display: flex; gap: 6px; }
+.dp-chips button,
+.dp-atividades button {
+  flex: 1;
+  padding: 9px 6px;
+  border-radius: 10px;
+  border: 1px solid #ffffff14;
+  background: #1f2533;
+  color: #94a3b8;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.dp-chips button.ativo,
+.dp-atividades button.ativo { border-color: #6366f1; background: #6366f124; color: #fff; }
+.dp-sub + .dp-toggle, .dp-toggle { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 13px; color: #cbd5e1; }
+.dp-toggle input { width: 18px; height: 18px; accent-color: #6366f1; }
+.dp > .dp-card > .dp-sub:first-of-type { margin-top: 6px; }
+
+.dp-dias { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 6px; }
+.dp-dias button {
+  flex: 0 0 48px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 6px 0;
+  border-radius: 10px;
+  border: 1px solid #ffffff14;
+  background: #1f2533;
+  color: #94a3b8;
+  cursor: pointer;
+}
+.dp-dias button b { font-size: 14px; }
+.dp-dias button small { font-size: 9.5px; }
+.dp-dias button.cheio { border-color: #10b98166; }
+.dp-dias button.ativo { border-color: #6366f1; background: #6366f124; color: #fff; }
+.dp-link { border: 0; background: none; color: #818cf8; font-size: 12px; font-weight: 700; padding: 2px 0 8px; cursor: pointer; }
+
+.dp-add { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.dp-busca { position: relative; }
+.dp-sugestoes {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 20;
+  margin-top: 4px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #0f131b;
+  border: 1px solid #ffffff14;
+}
+.dp-sugestoes button {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-bottom: 1px solid #ffffff0a;
+  background: none;
+  color: #f8fafc;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.dp-sugestoes small { color: #64748b; font-size: 11px; flex-shrink: 0; }
+.dp .dp-gramas { flex: 0 0 96px; width: 96px; }
+.dp-linha select { flex: 1; width: auto; }
+.dp-btn {
+  padding: 11px 0;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #6366f1, #4f46e5);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.dp-btn:disabled { opacity: 0.45; cursor: default; }
+.dp-salvar { padding: 14px 0; font-size: 15px; }
+
+.dp-vazio { font-size: 12.5px; color: #64748b; text-align: center; padding: 12px 0; }
+.dp-refeicao { margin-top: 8px; }
+.dp-refeicao-nome { font-size: 12px; font-weight: 800; color: #a5b4fc; margin-bottom: 4px; }
+.dp-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  margin-bottom: 4px;
+  border-radius: 10px;
+  background: #1a1f2b;
+}
+.dp-item-nome { font-size: 13px; color: #f8fafc; }
+.dp-item-nome small { color: #64748b; }
+.dp-item-macros { font-size: 11px; color: #7c879b; margin-top: 1px; }
+.dp-item button { border: 0; background: none; color: #ef4444; font-size: 14px; cursor: pointer; padding: 4px 6px; }
+.dp-total-dia {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid #ffffff0d;
+  font-size: 12px;
+  color: #94a3b8;
+}
+.dp-total-dia b { color: #f8fafc; font-size: 14px; }
+
+.dp-grade { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.dp-grade > div,
+.dp-metab > div {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #1a1f2b;
+}
+.dp-grade small,
+.dp-metab small { font-size: 10.5px; color: #64748b; font-weight: 700; }
+.dp-grade b { font-size: 20px; color: #f8fafc; }
+.dp-grade span { font-size: 11px; color: #7c879b; }
+
+.dp-atividades { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 12px; }
+.dp-atividades button { display: flex; flex-direction: column; gap: 1px; text-align: left; padding: 8px 10px; }
+.dp-atividades button small { font-size: 10.5px; font-weight: 500; color: #7c879b; }
+.dp-metab { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.dp-metab b { font-size: 13.5px; color: #f8fafc; }
+.dp-metab b.verde { color: #34d399; }
+.dp-metab b.vermelho { color: #f87171; }
+.dp-resultado {
+  margin-top: 12px;
+  padding: 14px;
+  border-radius: 14px;
+  text-align: center;
+  background: linear-gradient(135deg, #10b98122, #6366f11a);
+  border: 1px solid #10b98140;
+}
+.dp-resultado-num { font-size: 34px; font-weight: 800; color: #34d399; line-height: 1.1; }
+.dp-resultado-txt { font-size: 12.5px; color: #cbd5e1; margin-top: 4px; line-height: 1.5; }
+.dp-balanca {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #1a1f2b;
+  font-size: 12.5px;
+  color: #cbd5e1;
+  line-height: 1.5;
+}
+.dp-aviso {
+  margin-top: 10px;
+  padding: 9px 12px;
+  border-radius: 10px;
+  background: #f59e0b14;
+  border: 1px solid #f59e0b40;
+  color: #fcd34d;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.dp-nota { margin-top: 10px; font-size: 10.5px; color: #64748b; line-height: 1.45; }
