@@ -17,6 +17,7 @@ import { toast } from "./lib/toast";
 import { askConfirm } from "./lib/confirm";
 import { Beef, Wheat, Droplet, Zap } from "lucide-react";
 import { SkeletonMacros } from "./lib/skeleton";
+import DietaProgramada from "./DietaProgramada";
 
 function formatarData(date) {
   const offset = date.getTimezoneOffset();
@@ -126,6 +127,7 @@ export default function Macros({ user, onAjuda }) {
   const [gramasClonar, setGramasClonar] = useState({});
   const [carregandoClonar, setCarregandoClonar] = useState(false);
   const [mostrarTooltip, setMostrarTooltip] = useState(false);
+  const [aba, setAba] = useState("hoje");
 
   const hoje = formatarData(new Date());
 
@@ -690,6 +692,37 @@ export default function Macros({ user, onAjuda }) {
         </div>
       </div>
 
+      <div className="macros-abas" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={aba === "hoje"}
+          className={aba === "hoje" ? "ativa" : ""}
+          onClick={() => setAba("hoje")}
+        >
+          Hoje
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={aba === "programada"}
+          className={aba === "programada" ? "ativa" : ""}
+          onClick={() => setAba("programada")}
+        >
+          📅 Dieta programada
+        </button>
+      </div>
+
+      {aba === "programada" && (
+        <DietaProgramada
+          user={user}
+          alimentos={todosAlimentos}
+          perfil={perfil}
+        />
+      )}
+
+      {aba === "hoje" && (
+      <>
       {/* Resumo */}
       <div className="macros-resumo">
         <div className="macros-resumo-top">
@@ -1851,6 +1884,8 @@ export default function Macros({ user, onAjuda }) {
             — meta: {meta.toLocaleString("pt-BR")} kcal
           </div>
         </div>
+      )}
+      </>
       )}
     </div>
   );
