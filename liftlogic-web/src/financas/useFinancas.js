@@ -1,0 +1,278 @@
+import { useState, useEffect, useCallback, useRef } from "react";
+import { supabase } from "../lib/supabase";
+import { toast } from "../lib/toast";
+import { temColunasPessoa } from "../lib/financasDB";
+import {
+  REGRA_PADRAO, idxMes, deIdx, lerCartao, lerRecorrente, camposPessoa, dataLocal, r2,
+  PREFIXO_REEMBOLSO, idxDaData, chavePessoa,
+} from "../lib/financas";
+
+const TABELAS = {
+  gastos: "financeiro_gastos",
+  cartao: "financeiro_cartao",
+  entradas: "financeiro_entradas",
+  investimentos: "financeiro_investimentos",
+  contas: "financeiro_contas",
+  dividas: "financeiro_dividas",
+  metas: "financeiro_metas",
+  cartoes: "financeiro_cartoes",
+  limites: "financeiro_limites",
+  recorrentes: "financeiro_recorrentes",
+  saldos: "financeiro_saldo_inicial",
+};
+const LEITOR = { cartao: lerCartao, recorrentes: lerRecorrente };
+const ler = (k, linhas) => (LEITOR[k] ? (linhas || []).map(LEITOR[k]) : linhas || []);
+const VAZIO = Object.fromEntries(Object.keys(TABELAS).map((k) => [k, []]));
+
+function lerLocal(chave, padrao) {
+  try {
+    return JSON.parse(localStorage.getItem(chave)) ?? padrao;
+  } catch {
+    return padrao;
+  }
+}
+function gravarLocal(chave, v) {
+  try {
+    localStorage.setItem(chave, JSON.stringify(v));
+  } catch {
+    // sem espaço/bloqueado: segue só na memória
+  }
+}
+
+// Carrega tudo do usuário uma vez (trocar de mês é instantâneo) e oferece as
+// operações de gravar. Toda operação devolve true/false e já avisa o erro.
+export function useFinancas(user) {
+  const [d, setD] = useState(VAZIO);
+  const [config, setConfig] = useState({ dia_fechamento_cartao: 5, meta_investimento_mensal: 0 });
+  const [colunas, setColunas] = useState(false);
+  const [estado, setEstado] = useState("carregando"); // carregando | pronto | erro
+  const chaveRegra = `dayforge-fin-regra-${user.id}`;
+  const chavePulos = `dayforge-fin-pulos-${user.id}`;
+  const [regra, setRegra] = useState(() => ({ ...REGRA_PADRAO, ...lerLocal(chaveRegra, {}) }));
+
+  const carregar = useCallback(async () => {
+    const chaves = Object.keys(TABELAS);
+    const [temCol, cfg, ...res] = await Promise.all([
+      temColunasPessoa(),
+      supabase.from("financeiro_config").select("*").eq("user_id", user.id).maybeSingle(),
+      ...chaves.map((k) => {
+        // order por id: sem ordem fixa a paginação pode repetir ou pular linha
+        const q = supabase.from(TABELAS[k]).select("*").eq("user_id", user.id);
+        if (k === "cartoes" || k === "recorrentes") q.eq("ativo", true);
+        if (k === "saldos") return q.order("ano").order("mes");
+        if (["cartoes", "limites", "recorrentes"].includes(k)) return q.order("id");
+        return q.order("created_at", { ascending: false }).order("id");
+      }),
+    ]);
+    const erro = res.find((r) => r.error)?.error || cfg.error;
+    if (erro) {
+      // Nunca segue com lista vazia: os recorrentes seriam lançados de novo
+      toast("Não consegui carregar as finanças: " + erro.message, "error");
+      setEstado((e) => (e === "pronto" ? e : "erro"));
+      return;
+    }
+    setD(Object.fromEntries(chaves.map((k, n) => [k, ler(k, res[n].data)])));
+    setColunas(temCol);
+    if (cfg.data) {
+      setConfig(cfg.data);
+      if (cfg.data.regra) setRegra({ ...REGRA_PADRAO, ...cfg.data.regra });
+    }
+    setEstado("pronto");
+  }, [user.id]);
+
+  useEffect(() => {
+    carregar();
+  }, [carregar]);
+
+  const falhou = (error) => {
+    if (error) toast(error.message, "error");
+    return !!error;
+  };
+
+  // `linhas` do cartão usam { nome, pessoa, valor_pessoa, ... }
+  const prepararCartao = (l) => {
+    const { nome, pessoa, valor_pessoa, valor_recebido, recebido_em, data_compra, ...resto } = l;
+    return {
+      ...resto,
+      ...camposPessoa("item", { nome, pessoa, valor_pessoa, valor_recebido, recebido_em }, colunas),
+      ...(colunas && data_compra ? { data_compra } : {}),
+    };
+  };
+
+  const inserir = async (k, linhas) => {
+    const prontas = linhas.map((l) => ({
+      user_id: user.id,
+      ...(k === "cartao"
+        ? prepararCartao(l)
+        : k === "recorrentes"
+          ? { ...l, ...camposPessoa("nome", l, colunas) }
+          : l),
+    }));
+    // Sem a coluna, "pessoa" do recorrente vai só na etiqueta
+    if (k === "recorrentes" && !colunas) prontas.forEach((l) => delete l.pessoa);
+    const { data, error } = await supabase.from(TABELAS[k]).insert(prontas).select();
+    if (falhou(error)) return false;
+    setD((p) => ({ ...p, [k]: [...ler(k, data), ...p[k]] }));
+    return true;
+  };
+
+  const atualizar = async (k, id, campos) => {
+    const { data, error } = await supabase.from(TABELAS[k]).update(campos).eq("id", id).select();
+    if (falhou(error)) return false;
+    if (!data?.length) {
+      toast("Esse lançamento não existe mais. Atualizei a tela.", "error");
+      carregar();
+      return false;
+    }
+    const [nova] = ler(k, data);
+    setD((p) => ({ ...p, [k]: p[k].map((x) => (x.id === id ? nova : x)) }));
+    return true;
+  };
+
+  // Junta as mudanças com o que a compra já tem e regrava a pessoa por inteiro
+  const atualizarCompra = (c, mud) => {
+    const { extra = {}, ...m } = mud;
+    const j = {
+      nome: c.item, pessoa: c.pessoa, valor_pessoa: c.valor_pessoa,
+      valor_recebido: c.valor_recebido, recebido_em: c.recebido_em, ...m,
+    };
+    // Mudou de dono: o que o dono antigo pagou não vale pro novo
+    if (mud.valor_recebido === undefined && chavePessoa(j.pessoa) !== chavePessoa(c.pessoa)) {
+      j.valor_recebido = 0;
+      j.recebido_em = null;
+    }
+    return atualizar("cartao", c.id, { ...extra, ...camposPessoa("item", j, colunas) });
+  };
+  const atualizarCompras = async (lista, f) => {
+    let ok = true;
+    for (let n = 0; n < lista.length; n += 8) {
+      const r = await Promise.all(lista.slice(n, n + 8).map((c) => atualizarCompra(c, f(c))));
+      ok = ok && r.every(Boolean);
+    }
+    return ok;
+  };
+
+  const apagar = async (k, ids) => {
+    const { error } = await supabase.from(TABELAS[k]).delete().in("id", ids);
+    if (falhou(error)) return false;
+    setD((p) => ({ ...p, [k]: p[k].filter((x) => !ids.includes(x.id)) }));
+    return true;
+  };
+
+  const salvarLimite = async (categoria, valor) => {
+    const { data, error } = await supabase
+      .from(TABELAS.limites)
+      .upsert({ user_id: user.id, categoria, valor_limite: valor }, { onConflict: "user_id,categoria" })
+      .select();
+    if (falhou(error)) return false;
+    setD((p) => ({ ...p, limites: [...p.limites.filter((l) => l.categoria !== categoria), ...data] }));
+    return true;
+  };
+
+  const salvarSaldo = async (i, valor) => {
+    const { data, error } = await supabase
+      .from(TABELAS.saldos)
+      .upsert({ user_id: user.id, ...deIdx(i), valor: r2(valor), manual: true }, { onConflict: "user_id,mes,ano" })
+      .select();
+    if (falhou(error)) return false;
+    setD((p) => ({
+      ...p,
+      saldos: [...p.saldos.filter((s) => idxMes(s.ano, s.mes) !== i), ...data],
+    }));
+    return true;
+  };
+
+  const gravarConfig = async (campos) => {
+    const { error } = await supabase.from("financeiro_config").upsert(
+      {
+        user_id: user.id,
+        dia_fechamento_cartao: config.dia_fechamento_cartao ?? 5,
+        meta_investimento_mensal: config.meta_investimento_mensal ?? 0,
+        ...campos,
+      },
+      { onConflict: "user_id" },
+    );
+    return !falhou(error);
+  };
+  const salvarMetaInvest = async (v) => {
+    if (!(await gravarConfig({ meta_investimento_mensal: v }))) return false;
+    setConfig((c) => ({ ...c, meta_investimento_mensal: v }));
+    return true;
+  };
+  const salvarRegra = async (nova) => {
+    setRegra(nova);
+    gravarLocal(chaveRegra, nova);
+    if (colunas) await gravarConfig({ regra: nova });
+  };
+
+  // ── Reembolsos: dinheiro que alguém devolveu entra no saldo, mas não é renda
+  const somarReembolso = (pessoa, valor, data) => {
+    return inserir("entradas", [{ ...deIdx(idxDaData(data)), nome: PREFIXO_REEMBOLSO + pessoa, valor: r2(valor) }]);
+  };
+  const acharReembolso = (pessoa, valor, data) => {
+    if (!data) return null;
+    const i = idxDaData(data);
+    return d.entradas.find(
+      (e) =>
+        idxMes(e.ano, e.mes) === i &&
+        e.nome.startsWith(PREFIXO_REEMBOLSO) &&
+        chavePessoa(e.nome.slice(PREFIXO_REEMBOLSO.length)) === chavePessoa(pessoa) &&
+        Number(e.valor) >= valor - 0.004,
+    );
+  };
+  const tirarReembolso = (e, valor) => {
+    const resta = r2(Number(e.valor) - valor);
+    return resta <= 0 ? apagar("entradas", [e.id]) : atualizar("entradas", e.id, { valor: resta });
+  };
+
+  // ── Recorrentes: entram sozinhos no mês atual e no próximo. Nunca no
+  // passado (só de olhar um mês antigo ele mudava) nem num futuro distante.
+  const nomeDe = (k, x) => (k === "cartao" ? x.item : k === "investimentos" ? x.tipo : x.nome);
+  const DESTINO = { gasto: "gastos", cartao: "cartao", investimento: "investimentos", conta: "contas" };
+  const nomeRec = (r) => (r.tipo === "investimento" ? r.invest_tipo || r.nome : r.nome);
+  const lancando = useRef(new Set());
+  const aplicarRecorrentes = async (i) => {
+    const hoje = idxDaData(dataLocal());
+    if (estado !== "pronto" || i < hoje || i > hoje + 1 || lancando.current.has(i)) return;
+    lancando.current.add(i);
+    const pulos = new Set(lerLocal(chavePulos, []));
+    for (const k of ["gastos", "cartao", "investimentos", "contas"]) {
+      const ja = new Set(d[k].filter((x) => idxMes(x.ano, x.mes) === i).map((x) => nomeDe(k, x)));
+      const faltam = d.recorrentes.filter(
+        (r) =>
+          DESTINO[r.tipo || "gasto"] === k &&
+          !ja.has(nomeRec(r)) &&
+          !pulos.has(`${i}|${k}|${nomeRec(r)}`),
+      );
+      if (!faltam.length) continue;
+      const base = deIdx(i);
+      await inserir(
+        k,
+        faltam.map((r) =>
+          k === "gastos"
+            ? { ...base, nome: r.nome, valor: r.valor, categoria: r.categoria }
+            : k === "cartao"
+              ? { ...base, nome: r.nome, valor: r.valor, categoria: r.categoria, cartao_id: r.cartao_id, pessoa: r.pessoa }
+              : k === "contas"
+                ? { ...base, nome: r.nome, planejado: r.valor }
+                : { ...base, tipo: nomeRec(r), valor: r.valor },
+        ),
+      );
+    }
+    lancando.current.delete(i);
+  };
+  // Apagou ou renomeou um lançamento que veio de recorrente: não recria no mês
+  const pularRecorrente = (k, x) => {
+    const nome = nomeDe(k, x);
+    if (!d.recorrentes.some((r) => DESTINO[r.tipo || "gasto"] === k && nomeRec(r) === nome)) return;
+    const lista = lerLocal(chavePulos, []);
+    gravarLocal(chavePulos, [...lista.slice(-200), `${idxMes(x.ano, x.mes)}|${k}|${nome}`]);
+  };
+
+  return {
+    d, config, regra, estado, colunas, carregar,
+    inserir, atualizar, atualizarCompra, atualizarCompras, apagar,
+    salvarLimite, salvarSaldo, salvarMetaInvest, salvarRegra,
+    somarReembolso, acharReembolso, tirarReembolso, aplicarRecorrentes, pularRecorrente,
+  };
+}

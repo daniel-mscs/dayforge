@@ -6,6 +6,11 @@ import { ganharXP } from "./lib/rpg";
 import RefeicaoRapida from "./RefeicaoRapida";
 import { refeicaoPorHorario } from "./lib/refeicao";
 import {
+  adivinharCategoria, camposPessoa, gerarUUID, idxMes, itensDePessoas, lerCartao, limparPessoa, montarCompra, nomeMes, resumoPessoas,
+} from "./lib/financas";
+import { temColunasPessoa } from "./lib/financasDB";
+import { QuemE } from "./financas/ui";
+import {
   Plus,
   X,
   Droplet,
@@ -19,22 +24,6 @@ function formatarData(date) {
   const offset = date.getTimezoneOffset();
   const local = new Date(date.getTime() - offset * 60000);
   return local.toISOString().split("T")[0];
-}
-
-// Mesma regra da aba Cartão: compra depois do fechamento cai na fatura
-// do mês seguinte.
-function calcularMesFatura(dataCompraStr, diaFechamento) {
-  const d = new Date(dataCompraStr + "T00:00:00");
-  let mesFatura = d.getMonth();
-  let anoFatura = d.getFullYear();
-  if (d.getDate() > diaFechamento) {
-    mesFatura += 1;
-    if (mesFatura > 11) {
-      mesFatura = 0;
-      anoFatura += 1;
-    }
-  }
-  return { mes: mesFatura, ano: anoFatura };
 }
 
 // Aceita "78,5" e "78.5"
@@ -85,6 +74,20 @@ export default function RegistroRapido({ user, onRegistrado, onFalha }) {
   const [ehCartao, setEhCartao] = useState(false);
   const [cartoes, setCartoes] = useState([]);
   const [cartaoSelecionado, setCartaoSelecionado] = useState("");
+  const [pessoa, setPessoa] = useState("");
+  const [parcelas, setParcelas] = useState("1");
+  const [pessoas, setPessoas] = useState([]);
+
+  // Quem já usou o cartão, pra escolher num toque
+  useEffect(() => {
+    if (!ehCartao || !user?.id) return;
+    Promise.all([
+      supabase.from("financeiro_cartao").select("*").eq("user_id", user.id).order("id"),
+      supabase.from("financeiro_dividas").select("*").eq("user_id", user.id).order("id"),
+    ]).then(([c, d]) =>
+      setPessoas(resumoPessoas(itensDePessoas({ cartao: (c.data || []).map(lerCartao), dividas: d.data || [] }, 0, "")).map((p) => p.nome)),
+    );
+  }, [ehCartao, user?.id]);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -108,6 +111,8 @@ export default function RegistroRapido({ user, onRegistrado, onFalha }) {
     setMacros({ prot: "", carb: "", gord: "" });
     setCategoriaGasto("Outros");
     setEhCartao(false);
+    setPessoa("");
+    setParcelas("1");
   };
 
   const falhou = (error) => {
@@ -180,28 +185,32 @@ export default function RegistroRapido({ user, onRegistrado, onFalha }) {
       return toast("Preencha nome e valor!", "error");
     const valorNum = numero(valor);
     const nomeGasto = nome;
-    const categoria = categoriaGasto;
+    const categoria = categoriaGasto === "Outros" ? adivinharCategoria(nome) || "Outros" : categoriaGasto;
+    const dono = limparPessoa(pessoa);
+    const vezes = Math.min(99, Math.max(1, parseInt(parcelas, 10) || 1));
     fechar();
     const agora = new Date();
     const hoje = formatarData(agora);
 
     if (ehCartao && cartaoSelecionado) {
       const cartaoObj = cartoes.find((c) => c.id === cartaoSelecionado);
-      const diaVencimento = cartaoObj?.dia_vencimento || 10;
-      const diaFechamento = cartaoObj?.dia_fechamento || diaVencimento - 7;
-      const { mes, ano } = calcularMesFatura(hoje, diaFechamento);
-      toast("Lançado no cartão!", "success");
-      const { error } = await supabase.from("financeiro_cartao").insert([
-        {
+      const linhas = montarCompra(
+        { nome: nomeGasto, valor: valorNum, parcelas: vezes, data: hoje, categoria, pessoa: dono },
+        cartaoObj,
+      );
+      const colunas = await temColunasPessoa();
+      const grupo = vezes > 1 ? gerarUUID() : null;
+      const { error } = await supabase.from("financeiro_cartao").insert(
+        linhas.map(({ nome: n, pessoa: p, valor_pessoa: vp, ...l }) => ({
+          ...l,
           user_id: user.id,
-          mes,
-          ano,
-          item: nomeGasto,
-          valor: valorNum,
-          categoria,
-          cartao_id: cartaoSelecionado,
-        },
-      ]);
+          grupo_parcela_id: grupo,
+          ...camposPessoa("item", { nome: n, pessoa: p, valor_pessoa: vp }, colunas),
+          ...(colunas ? { data_compra: hoje } : {}),
+        })),
+      );
+      if (!error)
+        toast(`Na fatura de ${nomeMes(idxMes(linhas[0].ano, linhas[0].mes))}${dono ? `, de ${dono}` : ""}.`, "success");
       if (error) toast(error.message, "error");
       return;
     }
@@ -568,16 +577,19 @@ export default function RegistroRapido({ user, onRegistrado, onFalha }) {
                       </select>
                     )}
                     {ehCartao && (
-                      <div
-                        style={{
-                          fontSize: 11,
-                          color: "#f97316",
-                          marginTop: 6,
-                        }}
-                      >
-                        Vai cair na fatura certa automaticamente, igual lançando
-                        pela aba Cartão.
-                      </div>
+                      <>
+                        <div style={{ fontSize: 12, color: "#94a3b8", margin: "12px 0 6px" }}>De quem é?</div>
+                        <QuemE valor={pessoa} onChange={setPessoa} pessoas={pessoas} />
+                        <label style={{ display: "block", fontSize: 12, color: "#94a3b8", marginTop: 12 }}>
+                          Em quantas vezes (o valor acima é o total)
+                          <input
+                            inputMode="numeric"
+                            value={parcelas}
+                            onChange={(e) => setParcelas(e.target.value.replace(/\D/g, ""))}
+                            style={{ marginTop: 6 }}
+                          />
+                        </label>
+                      </>
                     )}
                   </>
                 )}

@@ -3,6 +3,8 @@ import { supabase } from "./lib/supabase";
 import { useTravado } from "./lib/useTravado";
 import { toast } from "./lib/toast";
 import { askConfirm } from "./lib/confirm";
+import { num } from "./lib/financas";
+import { Barra, Chips, Folha, Botao, Marcar, Ponto } from "./financas/ui";
 
 const brl = (v) =>
   Number(v || 0).toLocaleString("pt-BR", {
@@ -15,10 +17,6 @@ const pct = (v) =>
   `${v >= 0 ? "+" : ""}${Number(v || 0).toLocaleString("pt-BR", {
     maximumFractionDigits: 2,
   })}%`;
-const num = (s) => {
-  const n = parseFloat(String(s ?? "").replace(",", "."));
-  return Number.isFinite(n) ? n : 0;
-};
 const hojeLocal = () => {
   const d = new Date();
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000)
@@ -53,10 +51,22 @@ const card = {
 };
 const label = {
   fontSize: 10,
-  color: "#64748b",
+  color: "#94a3b8",
   fontWeight: 800,
   letterSpacing: "0.08em",
 };
+
+// `aporte` = nome usado na lista de aportes do mês
+const TIPOS = [
+  { id: "fii", nome: "FIIs", um: "FII", cor: "#338ced", aporte: "Fundos Imobiliários (FIIs)", ex: "Ticker (ex: MXRF11)" },
+  { id: "ipca", nome: "Tesouro", um: "Tesouro", cor: "#e76624", aporte: "Tesouro IPCA+", ex: "Nome (ex: IPCA+ 2035)" },
+  { id: "acao", nome: "Ações e ETFs", um: "ação ou ETF", cor: "#00a888", aporte: "Bolsa de Valores", ex: "Ticker (ex: IVVB11)" },
+  { id: "cdb", nome: "CDB e caixinha", um: "CDB ou caixinha", cor: "#d28e05", aporte: "Caixinha / CDB", ex: "Nome (ex: Caixinha Nubank)" },
+  { id: "cripto", nome: "Cripto", um: "cripto", cor: "#e24d8b", aporte: "Cripto", ex: "Nome (ex: BTC)" },
+];
+const tipoDe = (id) => TIPOS.find((t) => t.id === id) || TIPOS[0];
+const usaTicker = (id) => id === "fii" || id === "acao";
+const rendaFixa = (id) => id === "ipca" || id === "cdb";
 
 const FORM_VAZIO = {
   id: null,
@@ -69,7 +79,7 @@ const FORM_VAZIO = {
   vencimento: "",
 };
 
-export default function Carteira({ user }) {
+export default function Carteira({ user, onPatrimonio, registrarAporte }) {
   const [ativos, setAtivos] = useState([]);
   const [proventos, setProventos] = useState([]);
   const [carregando, setCarregando] = useState(true);
@@ -80,6 +90,7 @@ export default function Carteira({ user }) {
   const [compras, setCompras] = useState([]);
   const [compraForm, setCompraForm] = useState(null);
   const [salvando, setSalvando] = useState(false);
+  const [precos, setPrecos] = useState(null); // { [ativoId]: "10,50" }
 
   const carregar = useCallback(async () => {
     const [a, p, c] = await Promise.all([
@@ -141,6 +152,7 @@ export default function Carteira({ user }) {
         total,
         p12,
         yoc: investido > 0 ? (p12 / investido) * 100 : 0,
+        magico: numeroMagico(a, provs),
       };
     });
 
@@ -167,15 +179,15 @@ export default function Carteira({ user }) {
       mediaMes = prov12 / meses;
     }
 
-    const meses6 = [];
+    const meses12 = [];
     const base = new Date();
-    for (let i = 5; i >= 0; i--) {
+    for (let i = 11; i >= 0; i--) {
       const d = new Date(base.getFullYear(), base.getMonth() - i, 1);
       const chave = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
       const valor = proventos
         .filter((p) => p.data.slice(0, 7) === chave)
         .reduce((s, p) => s + Number(p.valor), 0);
-      meses6.push({ chave, nome: MESES_CURTOS[d.getMonth()], valor });
+      meses12.push({ chave, nome: MESES_CURTOS[d.getMonth()], valor });
     }
 
     return {
@@ -184,15 +196,42 @@ export default function Carteira({ user }) {
       atual,
       res: atual - investido,
       resPct: investido > 0 ? ((atual - investido) / investido) * 100 : 0,
+      ganho: atual - investido + provTotal,
+      porTipo: TIPOS.map((t) => ({
+        ...t,
+        v: ativos.filter((a) => tipoDe(a.tipo).id === t.id).reduce((s, a) => s + porAtivo[a.id].atual, 0),
+      })).filter((t) => t.v > 0),
       prov12,
       provMes,
       provTotal,
       mediaMes,
       yoc: investido > 0 ? (prov12 / investido) * 100 : 0,
-      meses6,
-      maxMes: Math.max(1, ...meses6.map((m) => m.valor)),
+      meses12,
+      maxMes: Math.max(1, ...meses12.map((m) => m.valor)),
     };
   }, [ativos, proventos, mesAtual]);
+
+  const patrimonio = calc.atual;
+  useEffect(() => {
+    onPatrimonio?.(patrimonio);
+  }, [patrimonio, onPatrimonio]);
+
+  const [salvarPrecos, salvandoPrecos] = useTravado(async () => {
+    const mudou = ativos.filter((a) => num(precos[a.id]) > 0 && num(precos[a.id]) !== Number(a.preco_atual));
+    for (const a of mudou) {
+      const { error } = await supabase
+        .from("financeiro_ativos")
+        .update({ preco_atual: num(precos[a.id]) })
+        .eq("id", a.id);
+      if (error) {
+        toast(error.message, "error");
+        return carregar();
+      }
+    }
+    toast(mudou.length ? "Preços atualizados!" : "Nada mudou.", "success");
+    setPrecos(null);
+    carregar();
+  });
 
   const abrirNovo = () =>
     setForm({ ...FORM_VAZIO, tipo: aba, data: hojeLocal() });
@@ -219,13 +258,13 @@ export default function Carteira({ user }) {
     const payload = {
       user_id: user.id,
       tipo: form.tipo,
-      nome: form.tipo === "fii" ? nome.toUpperCase() : nome,
+      nome: usaTicker(form.tipo) ? nome.toUpperCase() : nome,
       cotas: num(form.cotas),
       preco_medio: num(form.preco_medio),
       preco_atual: form.preco_atual === "" ? null : num(form.preco_atual),
-      taxa: form.tipo === "ipca" && form.taxa !== "" ? num(form.taxa) : null,
+      taxa: rendaFixa(form.tipo) && form.taxa !== "" ? num(form.taxa) : null,
       vencimento:
-        form.tipo === "ipca" && form.vencimento ? form.vencimento : null,
+        rendaFixa(form.tipo) && form.vencimento ? form.vencimento : null,
     };
     const { data, error } = form.id
       ? await supabase
@@ -245,7 +284,16 @@ export default function Carteira({ user }) {
       ]);
     }
     setSalvando(false);
-    if (error) return toast(error.message, "error");
+    if (error)
+      return toast(
+        error.code === "23514"
+          ? "Pra usar esse tipo de investimento, rode supabase/financas_pessoas.sql no Supabase."
+          : error.message,
+        "error",
+        6000,
+      );
+    if (!form.id && form.aporte)
+      await registrarAporte?.(tipoDe(form.tipo).aporte, Math.round(payload.cotas * payload.preco_medio * 100) / 100, form.data || hojeLocal());
     setForm(null);
     toast(form.id ? "Ativo atualizado!" : "Ativo adicionado!", "success");
     carregar();
@@ -291,6 +339,8 @@ export default function Carteira({ user }) {
       })
       .eq("id", a.id);
     if (e2) return toast(e2.message, "error");
+    if (compraForm.aporte)
+      await registrarAporte?.(tipoDe(a.tipo).aporte, Math.round(q * preco * 100) / 100, compraForm.data || hoje);
     setCompraForm(null);
     toast("Compra registrada!", "success");
     carregar();
@@ -357,8 +407,8 @@ export default function Carteira({ user }) {
     carregar();
   };
 
-  const lista = ativos.filter((a) => a.tipo === aba);
-  const corRes = (v) => (v >= 0 ? "#10b981" : "#ef4444");
+  const lista = ativos.filter((a) => tipoDe(a.tipo).id === aba);
+  const corRes = (v) => (v >= 0 ? "#34d399" : "#f87171");
 
   if (carregando) return null;
 
@@ -366,45 +416,64 @@ export default function Carteira({ user }) {
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       {/* RESUMO */}
       <div style={card}>
-        <div style={label}>MINHA CARTEIRA</div>
-        <div
-          style={{
-            display: "grid",
-            gridTemplateColumns: "1fr 1fr",
-            gap: 12,
-            marginTop: 12,
-          }}
-        >
-          <Info t="Investido" v={brl(calc.investido)} />
-          <Info t="Valor atual" v={brl(calc.atual)} />
-          <Info
-            t="Resultado"
-            v={`${brl(calc.res)} (${pct(calc.resPct)})`}
-            cor={corRes(calc.res)}
-          />
-          <Info t="Dividendos no mês" v={brl(calc.provMes)} cor="#fbbf24" />
-          <Info t="Dividendos 12 meses" v={brl(calc.prov12)} cor="#fbbf24" />
-          <Info t="Média por mês" v={brl(calc.mediaMes)} cor="#fbbf24" />
-          <Info
-            t="Yield sobre o investido (12m)"
-            v={pct(calc.yoc).replace("+", "")}
-          />
-          <Info t="Total já recebido" v={brl(calc.provTotal)} />
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 10 }}>
+          <div>
+            <div style={{ fontSize: 13, color: "#94a3b8" }}>Meu patrimônio investido</div>
+            <div style={{ fontSize: 32, fontWeight: 800, color: "#f8fafc", letterSpacing: "-0.02em", marginTop: 2 }}>
+              {brl(calc.atual)}
+            </div>
+            <div style={{ fontSize: 13, color: corRes(calc.ganho), fontWeight: 700, marginTop: 2 }}>
+              {calc.ganho >= 0 ? "▲" : "▼"} {brl(calc.ganho)} de ganho, com proventos
+            </div>
+          </div>
+          {ativos.length > 0 && (
+            <Botao
+              pequeno
+              tipo="leve"
+              onClick={() =>
+                setPrecos(Object.fromEntries(ativos.map((a) => [a.id, String(a.preco_atual ?? "").replace(".", ",")])))
+              }
+            >
+              Atualizar preços
+            </Botao>
+          )}
+        </div>
+
+        {calc.porTipo.length > 0 && (
+          <div style={{ marginTop: 16 }}>
+            <Barra altura={12} partes={calc.porTipo} />
+            <div style={{ display: "flex", flexWrap: "wrap", gap: "6px 16px", marginTop: 10 }}>
+              {calc.porTipo.map((t) => (
+                <span key={t.id} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "#cbd5e1" }}>
+                  <Ponto cor={t.cor} /> {t.nome} <b style={{ color: "#f8fafc" }}>{Math.round((t.v / calc.atual) * 100)}%</b>
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginTop: 16 }}>
+          <Info t="Coloquei" v={brl(calc.investido)} />
+          <Info t="Valorização" v={`${brl(calc.res)} (${pct(calc.resPct)})`} cor={corRes(calc.res)} />
+          <Info t="Proventos no mês" v={brl(calc.provMes)} />
+          <Info t="Média por mês" v={brl(calc.mediaMes)} />
+          <Info t="Proventos em 12 meses" v={brl(calc.prov12)} />
+          <Info t="Rendimento sobre o que paguei" v={pct(calc.yoc).replace("+", "")} />
         </div>
 
         <div style={{ ...label, marginTop: 16 }}>
-          PROVENTOS — ÚLTIMOS 6 MESES
+          PROVENTOS — ÚLTIMOS 12 MESES
         </div>
         <div
           style={{
             display: "flex",
             alignItems: "flex-end",
-            gap: 8,
+            gap: 4,
             height: 90,
             marginTop: 10,
           }}
         >
-          {calc.meses6.map((m) => (
+          {calc.meses12.map((m) => (
             <div
               key={m.chave}
               style={{
@@ -417,7 +486,7 @@ export default function Carteira({ user }) {
               }}
             >
               <span style={{ fontSize: 9, color: "#94a3b8", marginBottom: 2 }}>
-                {m.valor > 0 ? brl(m.valor).replace("R$", "").trim() : ""}
+                {m.valor > 0 ? Math.round(m.valor).toLocaleString("pt-BR") : ""}
               </span>
               <div
                 style={{
@@ -427,7 +496,7 @@ export default function Carteira({ user }) {
                   borderRadius: 4,
                 }}
               />
-              <span style={{ fontSize: 10, color: "#64748b", marginTop: 4 }}>
+              <span style={{ fontSize: 10, color: "#94a3b8", marginTop: 4 }}>
                 {m.nome}
               </span>
             </div>
@@ -436,45 +505,22 @@ export default function Carteira({ user }) {
       </div>
 
       {/* ABAS */}
-      <div style={{ display: "flex", gap: 8 }}>
-        {[
-          ["fii", "🏢 FIIs"],
-          ["ipca", "📈 Tesouro IPCA+"],
-        ].map(([id, txt]) => (
-          <button
-            key={id}
-            onClick={() => setAba(id)}
-            style={{
-              flex: 1,
-              padding: "10px 8px",
-              borderRadius: 10,
-              border: "1px solid #ffffff10",
-              background: aba === id ? "#6366f1" : "#1f2533",
-              color: aba === id ? "#fff" : "#94a3b8",
-              fontSize: 13,
-              fontWeight: 700,
-              cursor: "pointer",
-            }}
-          >
-            {txt}
-          </button>
-        ))}
-      </div>
+      <Chips rolar valor={aba} onChange={(v) => { setAba(v); setForm(null); }} opcoes={TIPOS} />
 
       <button
         onClick={abrirNovo}
         style={{
-          background: "#f59e0b",
-          border: "none",
+          background: "#f59e0b1f",
+          border: "1px solid #f59e0b66",
           borderRadius: 10,
-          color: "#000",
+          color: "#f8fafc",
           fontSize: 14,
           fontWeight: 700,
           padding: 12,
           cursor: "pointer",
         }}
       >
-        + {aba === "fii" ? "Adicionar FII" : "Adicionar Tesouro IPCA+"}
+        + Adicionar {tipoDe(aba).um}
       </button>
 
       {/* FORM ATIVO */}
@@ -482,13 +528,11 @@ export default function Carteira({ user }) {
         <div style={card}>
           <div style={label}>
             {form.id ? "EDITAR" : "NOVO"}{" "}
-            {form.tipo === "fii" ? "FII" : "TESOURO IPCA+"}
+            {tipoDe(form.tipo).um.toUpperCase()}
           </div>
           <input
             placeholder={
-              form.tipo === "fii"
-                ? "Ticker (ex: MXRF11)"
-                : "Nome (ex: IPCA+ 2035)"
+              tipoDe(form.tipo).ex
             }
             value={form.nome}
             onChange={(e) => setForm({ ...form, nome: e.target.value })}
@@ -497,7 +541,7 @@ export default function Carteira({ user }) {
           <input
             inputMode="decimal"
             placeholder={
-              form.tipo === "fii"
+              usaTicker(form.tipo)
                 ? "Quantidade de cotas"
                 : "Quantidade (ex: 0,35)"
             }
@@ -527,11 +571,11 @@ export default function Carteira({ user }) {
             onChange={(e) => setForm({ ...form, preco_atual: e.target.value })}
             style={{ marginTop: 8 }}
           />
-          {form.tipo === "ipca" && (
+          {rendaFixa(form.tipo) && (
             <>
               <input
                 inputMode="decimal"
-                placeholder="Taxa: IPCA + quantos % ao ano (ex: 6,5)"
+                placeholder={form.tipo === "cdb" ? "Taxa: % do CDI (ex: 110)" : "Taxa: IPCA + quantos % ao ano (ex: 6,5)"}
                 value={form.taxa}
                 onChange={(e) => setForm({ ...form, taxa: e.target.value })}
                 style={{ marginTop: 8 }}
@@ -545,7 +589,7 @@ export default function Carteira({ user }) {
                 }
                 style={{ marginTop: 6 }}
               />
-              <div style={{ fontSize: 11, color: "#64748b", marginTop: 8 }}>
+              <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 8 }}>
                 Dica: se não souber a quantidade, coloque 1 e use o valor total
                 investido/atual nos preços.
               </div>
@@ -560,6 +604,9 @@ export default function Carteira({ user }) {
                 onChange={(e) => setForm({ ...form, data: e.target.value })}
                 style={{ marginTop: 6 }}
               />
+              <Marcar checked={!!form.aporte} onChange={(v) => setForm({ ...form, aporte: v })}>
+                Somar também nos aportes do mês (sai do seu saldo)
+              </Marcar>
             </>
           )}
           <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
@@ -600,10 +647,8 @@ export default function Carteira({ user }) {
 
       {/* LISTA */}
       {lista.length === 0 && !form && (
-        <p style={{ textAlign: "center", color: "#475569", fontSize: 13 }}>
-          {aba === "fii"
-            ? "Nenhum FII cadastrado ainda."
-            : "Nenhum Tesouro IPCA+ cadastrado ainda."}
+        <p style={{ textAlign: "center", color: "#94a3b8", fontSize: 13 }}>
+          Nada em {tipoDe(aba).nome} ainda.
         </p>
       )}
 
@@ -613,7 +658,7 @@ export default function Carteira({ user }) {
         return (
           <div
             key={a.id}
-            style={{ ...card, borderLeft: "3px solid #fbbf24", padding: 14 }}
+            style={{ ...card, padding: 14 }}
           >
             <div
               style={{
@@ -628,14 +673,14 @@ export default function Carteira({ user }) {
                 >
                   {a.nome}
                 </div>
-                <div style={{ fontSize: 11, color: "#64748b", marginTop: 2 }}>
-                  {qtd(a.cotas)} {a.tipo === "fii" ? "cotas" : "un."} · PM{" "}
+                <div style={{ fontSize: 11, color: "#94a3b8", marginTop: 2 }}>
+                  {qtd(a.cotas)} {usaTicker(a.tipo) ? "cotas" : "un."} · PM{" "}
                   {brl(a.preco_medio)}
                   {a.preco_atual ? ` · atual ${brl(a.preco_atual)}` : ""}
                 </div>
-                {a.tipo === "ipca" && (a.taxa != null || a.vencimento) && (
+                {rendaFixa(a.tipo) && (a.taxa != null || a.vencimento) && (
                   <div style={{ fontSize: 11, color: "#818cf8", marginTop: 2 }}>
-                    {a.taxa != null ? `IPCA + ${qtd(a.taxa)}% a.a.` : ""}
+                    {a.taxa != null ? (a.tipo === "cdb" ? `${qtd(a.taxa)}% do CDI` : `IPCA + ${qtd(a.taxa)}% a.a.`) : ""}
                     {a.taxa != null && a.vencimento ? " · " : ""}
                     {a.vencimento ? `vence ${dataBR(a.vencimento)}` : ""}
                   </div>
@@ -675,6 +720,17 @@ export default function Carteira({ user }) {
                 pequeno
               />
             </div>
+
+            {a.tipo === "fii" && c.magico && (
+              <div style={{ marginTop: 12 }}>
+                <Barra altura={6} total={c.magico.cotas} partes={[{ v: Math.min(Number(a.cotas), c.magico.cotas), cor: "#d97706", nome: "Cotas" }]} />
+                <div style={{ fontSize: 12, color: "#94a3b8", marginTop: 5, lineHeight: 1.4 }}>
+                  {Number(a.cotas) >= c.magico.cotas
+                    ? "✓ Já rende pelo menos 1 cota nova por mês."
+                    : `Faltam ${qtd(Math.ceil(c.magico.cotas - Number(a.cotas)))} cotas pra render 1 cota nova por mês (número mágico: ${qtd(c.magico.cotas)}).`}
+                </div>
+              </div>
+            )}
 
             <div
               style={{
@@ -741,6 +797,9 @@ export default function Carteira({ user }) {
                   }
                   style={{ marginTop: 8 }}
                 />
+              <Marcar checked={!!compraForm.aporte} onChange={(v) => setCompraForm({ ...compraForm, aporte: v })}>
+                Somar também nos aportes do mês (sai do seu saldo)
+              </Marcar>
                 {num(compraForm.cotas) > 0 && num(compraForm.preco) > 0 && (
                   <div style={{ fontSize: 12, color: "#10b981", marginTop: 8 }}>
                     Novo total: {qtd(Number(a.cotas) + num(compraForm.cotas))} ·
@@ -798,7 +857,7 @@ export default function Carteira({ user }) {
               <div style={{ marginTop: 12 }}>
                 <div style={label}>COMPRAS</div>
                 {compras.filter((x) => x.ativo_id === a.id).length === 0 ? (
-                  <div style={{ fontSize: 12, color: "#475569", marginTop: 6 }}>
+                  <div style={{ fontSize: 12, color: "#94a3b8", marginTop: 6 }}>
                     Nenhuma compra no histórico.
                   </div>
                 ) : (
@@ -844,7 +903,7 @@ export default function Carteira({ user }) {
                   PROVENTOS ({c.provs.length})
                 </div>
                 {c.provs.length === 0 ? (
-                  <div style={{ fontSize: 12, color: "#475569" }}>
+                  <div style={{ fontSize: 12, color: "#94a3b8" }}>
                     Nenhum provento lançado.
                   </div>
                 ) : (
@@ -888,14 +947,51 @@ export default function Carteira({ user }) {
           </div>
         );
       })}
+
+      {precos && (
+        <Folha
+          titulo="Atualizar preços"
+          sub="Preço de hoje por cota ou unidade"
+          onFechar={() => setPrecos(null)}
+          rodape={
+            <Botao style={{ flex: 1 }} disabled={salvandoPrecos} onClick={salvarPrecos}>
+              {salvandoPrecos ? "Salvando..." : "Salvar preços"}
+            </Botao>
+          }
+        >
+          {ativos.map((a) => (
+            <label key={a.id} style={{ display: "grid", gridTemplateColumns: "1fr 130px", alignItems: "center", gap: 12, padding: "8px 0", fontSize: 14, fontWeight: 600, color: "#f8fafc" }}>
+              <span>
+                {a.nome}
+                <span style={{ display: "block", fontSize: 12, color: "#94a3b8", fontWeight: 500 }}>paguei {brl(a.preco_medio)}</span>
+              </span>
+              <input inputMode="decimal" placeholder="R$" value={precos[a.id]} onChange={(e) => setPrecos({ ...precos, [a.id]: e.target.value })} />
+            </label>
+          ))}
+        </Folha>
+      )}
     </div>
   );
+}
+
+// Quantas cotas precisa pra o provento de um mês comprar mais uma cota.
+// Usa a média por cota dos 3 últimos meses com provento.
+function numeroMagico(a, provs) {
+  const porMes = {};
+  provs.forEach((p) => {
+    if (Number(p.valor_cota) > 0) porMes[p.data.slice(0, 7)] = (porMes[p.data.slice(0, 7)] || 0) + Number(p.valor_cota);
+  });
+  const ultimos = Object.keys(porMes).sort().slice(-3);
+  const preco = Number(a.preco_atual || a.preco_medio);
+  if (!ultimos.length || !preco) return null;
+  const media = ultimos.reduce((s, k) => s + porMes[k], 0) / ultimos.length;
+  return { cotas: Math.ceil(preco / media) };
 }
 
 function Info({ t, v, cor, pequeno }) {
   return (
     <div>
-      <div style={{ fontSize: 10, color: "#64748b", fontWeight: 700 }}>{t}</div>
+      <div style={{ fontSize: 10, color: "#94a3b8", fontWeight: 700 }}>{t}</div>
       <div
         style={{
           fontSize: pequeno ? 13 : 15,

@@ -135,9 +135,11 @@ DayForge nasceu da necessidade de ter um único app que centralizasse treino, di
 
 ### 💰 SmartPocket
 
-- Controle de gastos, cartão, investimentos e entradas
-- Saldo mensal com gráfico
-- Resumo por categoria
+- Quanto está livre até o fim do mês e pra onde o dinheiro foi
+- Regra 50/30/20 ajustável, limites por categoria e metas
+- Fatura separada entre o que é seu e o que é de outras pessoas, com as parcelas futuras
+- Quem te deve, mensagem de cobrança e baixa de pagamento parcial
+- Patrimônio, proventos, aportes e simulação de investimento
 
 ### 👤 Perfil
 

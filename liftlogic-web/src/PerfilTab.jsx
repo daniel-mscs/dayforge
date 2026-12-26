@@ -1066,60 +1066,72 @@ export default function PerfilTab({
           <div className="ajuda-item">
             <div className="ajuda-num">1</div>
             <div className="ajuda-body">
-              <strong>O que é?</strong>
+              <strong>Início</strong>
               <p>
-                O SmartPocket é seu controle financeiro pessoal integrado ao
-                DayForge. Registre gastos, cartão, investimentos e entradas por
-                mês.
+                Mostra quanto está livre até o fim do mês, o que precisa da sua atenção, pra onde o dinheiro foi e como você está na regra 50/30/20. Se o saldo não bater com o banco, use "Acertar saldo".
               </p>
             </div>
           </div>
           <div className="ajuda-item">
             <div className="ajuda-num">2</div>
             <div className="ajuda-body">
-              <strong>Gastos</strong>
+              <strong>Lançar</strong>
               <p>
-                Registre suas contas fixas e variáveis do mês com descrição,
-                valor e data de pagamento.
+                Um botão só pra gasto, conta, compra no cartão, entrada, investimento e empréstimo. Compra parcelada entra sozinha nas próximas faturas.
               </p>
             </div>
           </div>
           <div className="ajuda-item">
             <div className="ajuda-num">3</div>
             <div className="ajuda-body">
-              <strong>Cartão de Crédito</strong>
+              <strong>Extrato</strong>
               <p>
-                Lance suas compras no crédito separadamente para ter controle do
-                quanto gastou no cartão.
+                Tudo do mês em uma lista, com busca e filtros. Toque em um lançamento pra editar ou apagar.
               </p>
             </div>
           </div>
           <div className="ajuda-item">
             <div className="ajuda-num">4</div>
             <div className="ajuda-body">
-              <strong>Investimentos</strong>
+              <strong>Cartão</strong>
               <p>
-                Registre seus aportes em Caixinha/CDB, Tesouro IPCA+, FIIs,
-                Bolsa de Valores ou Reserva de Emergência.
+                Mostra o que da fatura é realmente seu e o que é de outras pessoas, e o que já está parcelado nos próximos meses. Em "Separar de quem é" você marca várias compras de uma vez.
               </p>
             </div>
           </div>
           <div className="ajuda-item">
             <div className="ajuda-num">5</div>
             <div className="ajuda-body">
-              <strong>Entradas</strong>
+              <strong>Pessoas</strong>
               <p>
-                Registre tudo que entrou no mês — salário, freelas, vendas, etc.
+                Quem te deve, quanto é parcelado e quanto é à vista. "Cobrar" monta a mensagem pronta e "Recebi" dá baixa, mesmo que a pessoa pague só uma parte.
+              </p>
+            </div>
+          </div>
+          <div className="ajuda-item">
+            <div className="ajuda-num">6</div>
+            <div className="ajuda-body">
+              <strong>Investir</strong>
+              <p>
+                Patrimônio, proventos, aportes por mês e uma simulação de quanto pode virar.
+              </p>
+            </div>
+          </div>
+          <div className="ajuda-item">
+            <div className="ajuda-num">7</div>
+            <div className="ajuda-body">
+              <strong>Planejar</strong>
+              <p>
+                Contas que se repetem, limite por categoria, metas e a regra 50/30/20, que você pode ajustar.
               </p>
             </div>
           </div>
           <div className="ajuda-item">
             <div className="ajuda-num">💡</div>
             <div className="ajuda-body">
-              <strong>Resumo</strong>
+              <strong>Fecha dia</strong>
               <p>
-                Na aba Resumo você vê o balanço do mês — entradas menos gastos,
-                cartão e investimentos. Verde = positivo, vermelho = negativo.
+                Confira em Cartão › Cartões o dia em que cada um fecha. É ele que decide em qual fatura a compra entra.
               </p>
             </div>
           </div>

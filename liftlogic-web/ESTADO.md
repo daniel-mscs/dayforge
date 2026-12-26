@@ -1,4 +1,4 @@
-# Estado do DayForge (atualizado em 14/12/2026)
+# Estado do DayForge (atualizado em 26/12/2026)
 
 Arquivo pra começar uma sessão nova sem perder contexto. Leia inteiro antes de mexer.
 
@@ -50,12 +50,21 @@ Rodar o gradlew com `bash`, sem `chmod`, pra não mudar o modo do arquivo no git
 
 | (pendente) | Login com Google (`src/lib/loginGoogle.js`): site via `signInWithOAuth`, app via `@capgo/capacitor-social-login` 8.x + `signInWithIdToken` com nonce. Botão só com `VITE_GOOGLE_WEB_CLIENT_ID`. Passo a passo em `PLAYSTORE.md`. E-mail de contato suporte@nukze.com.br |
 
+| (pendente) | Finanças refeita, na branch `claude/amazing-cray-vouah3`: abas Início, Extrato, Cartão, Pessoas, Investir e Planejar. Regras puras em `src/lib/financas.js`, dados em `src/financas/useFinancas.js`, telas em `src/financas/`; `SmartPocket.jsx` é só a casca |
+
+### Finanças: o que não é óbvio
+- "De quem é" a compra: colunas de `supabase/financas_pessoas.sql` se existirem; senão, uma etiqueta no fim do nome (`⟦Mãe|valor|recebido|data⟧`). A leitura aceita as duas e o SQL converte as etiquetas.
+- Pagamento de fatura é reconhecido pelo nome (`pagamentoDeFatura`), pra não contar as compras e a fatura duas vezes.
+- `Reembolso · Fulano` é entrada que soma no saldo, mas não na renda.
+- Recorrentes só entram no mês atual e no próximo, nunca em mês passado.
+
 Último APK: **DayForge v15** (debug), com tudo acima.
 
 ## Como pegar as variáveis do Supabase pro build
 A anon key é pública (vai no JS do site). Se não tiver, dá pra ler do site publicado `dayforge-web.vercel.app` (host liberado no ambiente "dayforge") e guardar num arquivo FORA do repo. O Android SDK não vem no container: baixar de `dl.google.com` (cmdline-tools + `platforms;android-36` + `build-tools;36.0.0`) em `/root/android-sdk` e criar `android/local.properties` com `sdk.dir`.
 
 ## Pendências antigas
+- O Daniel precisa rodar `supabase/financas_pessoas.sql`. Enquanto não rodar, a separação por pessoa funciona pela etiqueta no nome.
 - O Daniel precisa rodar `supabase/tecnica_exercicio.sql` (coluna `tecnica`). Enquanto não rodar, a técnica fica salva na observação e funciona igual.
 - RPG:
   - Refazer os vídeos dos níveis 1, 2 e 4 sem a transformação no meio (o Daniel gera no Flow).
