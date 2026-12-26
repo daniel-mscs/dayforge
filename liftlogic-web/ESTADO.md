@@ -52,6 +52,11 @@ Rodar o gradlew com `bash`, sem `chmod`, pra não mudar o modo do arquivo no git
 
 | 26/12 (sem PR) | Finanças refeita, direto na main: abas Início, Extrato, Cartão, Pessoas, Investir e Planejar. Regras puras em `src/lib/financas.js`, dados em `src/financas/useFinancas.js`, telas em `src/financas/`; `SmartPocket.jsx` é só a casca |
 
+### Velocidade das telas
+- Cada consulta ao Supabase leva perto de meio segundo no celular: nunca fazer uma esperando a outra sem precisar (usar `Promise.all`).
+- `src/lib/cacheTela.js`: Rotina e Finanças abrem com a última versão salva no aparelho e sempre buscam de novo. É apagado ao sair da conta. Quem usar precisa cuidar do que o usuário muda durante a busca (`mudarDia` na Rotina, `mudancas` na Finanças).
+- Rotina: carrega o mês atual primeiro e o resto do ano depois. `tarefas[dia]` indefinido = dia ainda não carregado.
+
 ### Finanças: o que não é óbvio
 - "De quem é" a compra: colunas de `supabase/financas_pessoas.sql` se existirem; senão, uma etiqueta no fim do nome (`⟦Mãe|valor|recebido|data⟧`). A leitura aceita as duas e o SQL converte as etiquetas.
 - Pagamento de fatura é reconhecido pelo nome (`pagamentoDeFatura`), pra não contar as compras e a fatura duas vezes.

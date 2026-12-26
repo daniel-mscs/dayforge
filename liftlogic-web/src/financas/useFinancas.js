@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { supabase } from "../lib/supabase";
 import { toast } from "../lib/toast";
+import { gravarCache, lerCache } from "../lib/cacheTela";
 import { temColunasPessoa } from "../lib/financasDB";
 import {
   REGRA_PADRAO, idxMes, deIdx, lerCartao, lerRecorrente, camposPessoa, dataLocal, r2,
@@ -42,10 +43,19 @@ function gravarLocal(chave, v) {
 // Carrega tudo do usuário uma vez (trocar de mês é instantâneo) e oferece as
 // operações de gravar. Toda operação devolve true/false e já avisa o erro.
 export function useFinancas(user) {
-  const [d, setD] = useState(VAZIO);
-  const [config, setConfig] = useState({ dia_fechamento_cartao: 5, meta_investimento_mensal: 0 });
-  const [colunas, setColunas] = useState(false);
-  const [estado, setEstado] = useState("carregando"); // carregando | pronto | erro
+  // Abre com o que estava no aparelho e atualiza por trás
+  const [salvo] = useState(() => lerCache("financas", user.id));
+  const [d, setDados] = useState(() => ({ ...VAZIO, ...salvo?.d }));
+  const [config, setConfig] = useState(salvo?.config || { dia_fechamento_cartao: 5, meta_investimento_mensal: 0 });
+  const [colunas, setColunas] = useState(!!salvo?.colunas);
+  const [estado, setEstado] = useState(salvo ? "pronto" : "carregando"); // carregando | pronto | erro
+  // nao = mostrando o que estava salvo | sim = veio do banco | falhou = sem conexão
+  const [atualizado, setAtualizado] = useState("nao");
+  const mudancas = useRef(0);
+  const setD = (f) => {
+    mudancas.current++;
+    setDados(f);
+  };
   const chaveRegra = `dayforge-fin-regra-${user.id}`;
   const chavePulos = `dayforge-fin-pulos-${user.id}`;
   const [regra, setRegra] = useState(() => ({ ...REGRA_PADRAO, ...lerLocal(chaveRegra, {}) }));
@@ -56,7 +66,7 @@ export function useFinancas(user) {
 
   const carregar = useCallback(async () => {
     const chaves = Object.keys(TABELAS);
-    const [temCol, cfg, ...res] = await Promise.all([
+    const buscar = () => Promise.all([
       temColunasPessoa(),
       supabase.from("financeiro_config").select("*").eq("user_id", user.id).maybeSingle(),
       ...chaves.map((k) => {
@@ -68,19 +78,32 @@ export function useFinancas(user) {
         return q.order("created_at", { ascending: false }).order("id");
       }),
     ]);
+    // Lançou algo enquanto carregava: a resposta pode não ter esse lançamento,
+    // então busca de novo
+    let antes, resposta;
+    for (let n = 0; n < 5; n++) {
+      antes = mudancas.current;
+      resposta = await buscar();
+      if (mudancas.current === antes) break;
+    }
+    const [temCol, cfg, ...res] = resposta;
     const erro = res.find((r) => r.error)?.error || cfg.error;
     if (erro) {
       // Nunca segue com lista vazia: os recorrentes seriam lançados de novo
       toast("Não consegui carregar as finanças: " + erro.message, "error");
       setEstado((e) => (e === "pronto" ? e : "erro"));
+      setAtualizado((a) => (a === "sim" ? a : "falhou"));
       return;
     }
-    setD(Object.fromEntries(chaves.map((k, n) => [k, ler(k, res[n].data)])));
+    setDados(Object.fromEntries(chaves.map((k, n) => [k, ler(k, res[n].data)])));
     setColunas(temCol);
     if (cfg.data) {
       setConfig(cfg.data);
       const { planos: daConta, ...regraConta } = cfg.data.regra || {};
-      if (cfg.data.regra) setRegra({ ...REGRA_PADRAO, ...regraConta });
+      if (cfg.data.regra) {
+        setRegra({ ...REGRA_PADRAO, ...regraConta });
+        gravarLocal(chaveRegra, regraConta);
+      }
       if (daConta) {
         setPlanos(daConta);
         gravarLocal(chavePlanos, daConta);
@@ -95,11 +118,16 @@ export function useFinancas(user) {
       }
     }
     setEstado("pronto");
+    setAtualizado("sim");
   }, [user.id, chavePlanos, chaveRegra]);
 
   useEffect(() => {
     carregar();
   }, [carregar]);
+
+  useEffect(() => {
+    if (atualizado === "sim") gravarCache("financas", user.id, { d, config, colunas });
+  }, [atualizado, d, config, colunas, user.id]);
 
   const falhou = (error) => {
     if (error) toast(error.message, "error");
@@ -129,7 +157,8 @@ export function useFinancas(user) {
     if (k === "recorrentes" && !colunas) prontas.forEach((l) => delete l.pessoa);
     const { data, error } = await supabase.from(TABELAS[k]).insert(prontas).select();
     if (falhou(error)) return false;
-    setD((p) => ({ ...p, [k]: [...ler(k, data), ...p[k]] }));
+    const ids = new Set(data.map((x) => x.id));
+    setD((p) => ({ ...p, [k]: [...ler(k, data), ...p[k].filter((x) => !ids.has(x.id))] }));
     return true;
   };
 
@@ -200,6 +229,13 @@ export function useFinancas(user) {
   };
 
   const gravarConfig = async (campos) => {
+    // Regrava a configuração inteira: em cima de dado velho apagaria mudança
+    // feita em outro aparelho
+    if (atualizado !== "sim") {
+      toast("Ainda estou atualizando seus dados. Tente de novo em instantes.", "error");
+      return false;
+    }
+    mudancas.current++;
     const { error } = await supabase.from("financeiro_config").upsert(
       {
         user_id: user.id,
@@ -217,9 +253,10 @@ export function useFinancas(user) {
     return true;
   };
   const salvarRegra = async (nova) => {
+    if (colunas && !(await gravarConfig({ regra: { ...nova, planos } }))) return false;
     setRegra(nova);
     gravarLocal(chaveRegra, nova);
-    if (colunas) await gravarConfig({ regra: { ...nova, planos } });
+    return true;
   };
   const salvarPlano = async (ano, plano) => {
     const novos = { ...planos, [ano]: plano };
@@ -257,7 +294,7 @@ export function useFinancas(user) {
   const lancando = useRef(new Set());
   const aplicarRecorrentes = async (i) => {
     const hoje = idxDaData(dataLocal());
-    if (estado !== "pronto" || i < hoje || i > hoje + 1 || lancando.current.has(i)) return;
+    if (atualizado !== "sim" || i < hoje || i > hoje + 1 || lancando.current.has(i)) return;
     lancando.current.add(i);
     const pulos = new Set(lerLocal(chavePulos, []));
     for (const k of ["gastos", "cartao", "investimentos", "contas"]) {
@@ -294,7 +331,7 @@ export function useFinancas(user) {
   };
 
   return {
-    d, config, regra, planos, estado, colunas, carregar,
+    d, config, regra, planos, estado, atualizado, colunas, carregar,
     inserir, atualizar, atualizarCompra, atualizarCompras, apagar,
     salvarLimite, salvarSaldo, salvarMetaInvest, salvarRegra, salvarPlano,
     somarReembolso, acharReembolso, tirarReembolso, aplicarRecorrentes, pularRecorrente,

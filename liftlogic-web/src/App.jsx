@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { supabase } from "./lib/supabase";
+import { limparCaches } from "./lib/cacheTela";
 import Login from "./pages/Login";
 import PoweredNukze from "./PoweredNukze";
 import RedefinirSenha from "./pages/RedefinirSenha";
@@ -54,6 +55,7 @@ function App() {
     const {
       data: { subscription },
     } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (_event === "SIGNED_OUT") limparCaches();
       setSession(session);
       setCarregando(false);
     });

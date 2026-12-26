@@ -300,7 +300,7 @@ export function AjustarRegra({ fin, renda, onFechar }) {
   const cats = CATEGORIAS;
   const salvar = async () => {
     if (total !== 100) return toast(`A soma tem que dar 100%. Está em ${total}%.`, "error");
-    await fin.salvarRegra(r);
+    if (!(await fin.salvarRegra(r))) return;
     toast("Regra atualizada!", "success");
     onFechar();
   };

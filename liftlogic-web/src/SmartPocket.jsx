@@ -26,7 +26,7 @@ export default function SmartPocket({ user }) {
   const hojeStr = dataLocal();
   const idxHoje = idxDaData(hojeStr);
   const fin = useFinancas(user);
-  const { d, regra, estado } = fin;
+  const { d, regra, estado, atualizado } = fin;
   const [i, setI] = useState(idxHoje);
   const [aba, setAba] = useState("inicio");
   const [filtro, setFiltro] = useState(null);
@@ -47,7 +47,7 @@ export default function SmartPocket({ user }) {
   useEffect(() => {
     fin.aplicarRecorrentes(i);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [i, estado, d.recorrentes]);
+  }, [i, fin.atualizado, d.recorrentes]);
 
   // Lembrete das contas pendentes: sempre do mês atual de verdade
   const pendenteHoje = useMemo(() => calcularMes(d, idxHoje, regra).totalPendente, [d, idxHoje, regra]);
@@ -68,7 +68,7 @@ export default function SmartPocket({ user }) {
     return (
       <div style={{ textAlign: "center" }}>
         <Vazio>Não consegui carregar suas finanças. Confira a internet.</Vazio>
-        <Botao onClick={fin.carregar}>Tentar de novo</Botao>
+        <Botao onClick={() => fin.carregar()}>Tentar de novo</Botao>
       </div>
     );
 
@@ -91,6 +91,13 @@ export default function SmartPocket({ user }) {
           <button type="button" aria-label="Próximo mês" style={seta} onClick={() => setI(i + 1)}><ChevronRight size={18} /></button>
         </div>
       </div>
+
+      {atualizado === "falhou" && (
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, fontSize: 12, color: COR.aviso }}>
+          <span>Sem conexão. Estes são os últimos dados salvos.</span>
+          <Botao pequeno tipo="leve" onClick={() => fin.carregar()}>Atualizar</Botao>
+        </div>
+      )}
 
       <nav aria-label="Seções de Finanças" style={{ display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: 2, background: "#141924", border: "1px solid #ffffff10", borderRadius: 14, padding: 4 }}>
         {ABAS.map((a) => {
@@ -116,7 +123,8 @@ export default function SmartPocket({ user }) {
       {aba === "planejar" && (
         <Chips opcoes={[{ id: false, nome: "O mês" }, { id: true, nome: "O ano inteiro" }]} valor={planejarAno} onChange={setPlanejarAno} />
       )}
-      {noAno && <PlanoAno fin={fin} idxHoje={idxHoje} />}
+      {noAno && atualizado === "nao" && <Vazio>Atualizando o plano...</Vazio>}
+      {noAno && atualizado !== "nao" && <PlanoAno fin={fin} idxHoje={idxHoje} />}
       {aba === "planejar" && !noAno && <Planejar {...comum} pessoas={nomes} abrirRegra={() => setAjustarRegra(true)} />}
 
       {alvo && <Lancar fin={fin} i={i} alvo={alvo} pessoas={nomes} onFechar={() => setAlvo(null)} />}

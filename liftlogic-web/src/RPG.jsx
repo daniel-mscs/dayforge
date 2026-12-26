@@ -131,108 +131,121 @@ export default function RPG({ user, xpExterno }) {
 
   const buscarTudo = useCallback(async () => {
     setCarregando(true);
-    const { data: rpgData } = await supabase
-      .from("rpg_perfil")
-      .select("*")
-      .eq("user_id", user.id)
-      .maybeSingle();
-
-    if (rpgData) {
-      setRpg(rpgData);
-      setCorSel(rpgData.avatar_cor || "#818cf8");
-      setItensSel(rpgData.itens_equipados || []);
-    } else {
-      const { data: novo } = await supabase
+    // Cada parte busca por conta própria, todas ao mesmo tempo (antes era uma
+    // esperando a outra)
+    const meuRpg = async () => {
+      const { data: rpgData } = await supabase
         .from("rpg_perfil")
-        .insert([
-          {
-            user_id: user.id,
-            xp: 0,
-            nivel: 1,
-            avatar_cor: "#818cf8",
-            itens_equipados: [],
-          },
-        ])
-        .select()
-        .single();
-      setRpg(novo);
-    }
-
-    const { data: perfilData } = await supabase
-      .from("perfil")
-      .select("nome")
-      .eq("user_id", user.id)
-      .maybeSingle();
-    if (perfilData?.nome) setMeuNome(perfilData.nome);
-
-    const { data: logData } = await supabase
-      .from("rpg_xp_log")
-      .select("*")
-      .eq("user_id", user.id)
-      .order("created_at", { ascending: false })
-      .limit(20);
-    setLog(logData || []);
-
-    const { data: rankData } = await supabase
-      .from("rpg_perfil")
-      .select("user_id, xp, nivel, avatar_cor")
-      .order("xp", { ascending: false });
-
-    // Nomes de todos de uma vez (antes era uma consulta por jogador)
-    const nomes = await nomesDosUsuarios(
-      (rankData || []).map((r) => r.user_id),
-    );
-    const rankComPerfil = (rankData || []).map((r) => ({
-      ...r,
-      nome: nomes[r.user_id] || "Anônimo",
-    }));
-    setRanking(rankComPerfil);
-
-    const { data: amizadesData } = await supabase
-      .from("rpg_amizades")
-      .select("*")
-      .or(`solicitante_id.eq.${user.id},destinatario_id.eq.${user.id}`);
-    setAmizades(amizadesData || []);
-
-    const idsAmigos = (amizadesData || [])
-      .filter((a) => a.status === "aceito")
-      .map((a) =>
-        a.solicitante_id === user.id ? a.destinatario_id : a.solicitante_id,
-      );
-
-    const { data: feedData } = await supabase
-      .from("rpg_conquistas")
-      .select("*")
-      .in("user_id", [user.id, ...idsAmigos])
-      .order("created_at", { ascending: false })
-      .limit(40);
-    setFeed(feedData || []);
-
-    if ((feedData || []).length > 0) {
-      const { data: impactosData } = await supabase
-        .from("rpg_impactos")
         .select("*")
-        .in(
-          "conquista_id",
-          feedData.map((f) => f.id),
-        );
-      setImpactos(impactosData || []);
-    } else {
-      setImpactos([]);
-    }
+        .eq("user_id", user.id)
+        .maybeSingle();
 
-    const hoje = new Date();
-    const offset = hoje.getTimezoneOffset();
-    const hojeStr = new Date(hoje.getTime() - offset * 60000)
-      .toISOString()
-      .split("T")[0];
-    const { data: missoesData } = await supabase
-      .from("rpg_missoes_log")
-      .select("missao_id")
-      .eq("user_id", user.id)
-      .eq("data", hojeStr);
-    setMissoesConcluidas((missoesData || []).map((m) => m.missao_id));
+      if (rpgData) {
+        setRpg(rpgData);
+        setCorSel(rpgData.avatar_cor || "#818cf8");
+        setItensSel(rpgData.itens_equipados || []);
+      } else {
+        const { data: novo } = await supabase
+          .from("rpg_perfil")
+          .insert([
+            {
+              user_id: user.id,
+              xp: 0,
+              nivel: 1,
+              avatar_cor: "#818cf8",
+              itens_equipados: [],
+            },
+          ])
+          .select()
+          .single();
+        setRpg(novo);
+      }
+    };
+    const meuPerfil = async () => {
+      const { data: perfilData } = await supabase
+        .from("perfil")
+        .select("nome")
+        .eq("user_id", user.id)
+        .maybeSingle();
+      if (perfilData?.nome) setMeuNome(perfilData.nome);
+    };
+    const historico = async () => {
+      const { data: logData } = await supabase
+        .from("rpg_xp_log")
+        .select("*")
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false })
+        .limit(20);
+      setLog(logData || []);
+    };
+    const comunidade = async () => {
+      const { data: amizadesData } = await supabase
+        .from("rpg_amizades")
+        .select("*")
+        .or(`solicitante_id.eq.${user.id},destinatario_id.eq.${user.id}`);
+      setAmizades(amizadesData || []);
+
+      const idsAmigos = (amizadesData || [])
+        .filter((a) => a.status === "aceito")
+        .map((a) =>
+          a.solicitante_id === user.id ? a.destinatario_id : a.solicitante_id,
+        );
+
+      const { data: feedData } = await supabase
+        .from("rpg_conquistas")
+        .select("*")
+        .in("user_id", [user.id, ...idsAmigos])
+        .order("created_at", { ascending: false })
+        .limit(40);
+      setFeed(feedData || []);
+
+      if ((feedData || []).length > 0) {
+        const { data: impactosData } = await supabase
+          .from("rpg_impactos")
+          .select("*")
+          .in(
+            "conquista_id",
+            feedData.map((f) => f.id),
+          );
+        setImpactos(impactosData || []);
+      } else {
+        setImpactos([]);
+      }
+    };
+    const missoes = async () => {
+      const hoje = new Date();
+      const offset = hoje.getTimezoneOffset();
+      const hojeStr = new Date(hoje.getTime() - offset * 60000)
+        .toISOString()
+        .split("T")[0];
+      const { data: missoesData } = await supabase
+        .from("rpg_missoes_log")
+        .select("missao_id")
+        .eq("user_id", user.id)
+        .eq("data", hojeStr);
+      setMissoesConcluidas((missoesData || []).map((m) => m.missao_id));
+    };
+    const classificacao = async () => {
+      const { data: rankData } = await supabase
+        .from("rpg_perfil")
+        .select("user_id, xp, nivel, avatar_cor")
+        .order("xp", { ascending: false });
+
+      // Nomes de todos de uma vez (antes era uma consulta por jogador)
+      const nomes = await nomesDosUsuarios(
+        (rankData || []).map((r) => r.user_id),
+      );
+      const rankComPerfil = (rankData || []).map((r) => ({
+        ...r,
+        nome: nomes[r.user_id] || "Anônimo",
+      }));
+      setRanking(rankComPerfil);
+    };
+    // Ranking e comunidade ficam em outras abas: não seguram a abertura
+    const segundoPlano = Promise.all([classificacao(), comunidade()]);
+    await Promise.all([meuRpg(), meuPerfil(), historico(), missoes()]);
     setCarregando(false);
+    await segundoPlano;
   }, [user.id]);
 
   useEffect(() => {

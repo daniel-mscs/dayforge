@@ -1,5 +1,6 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { supabase } from "./lib/supabase";
+import { gravarCache, lerCache } from "./lib/cacheTela";
 import { toast } from "./lib/toast";
 import { askConfirm } from "./lib/confirm";
 import { agendarNotificacoesRotina } from "./lib/notifications";
@@ -24,29 +25,22 @@ import { CSS } from "@dnd-kit/utilities";
 
 const PERIODOS = ["Acordar", "Manhã", "Tarde", "Noite"];
 
-async function buscarTarefasDosDias(ids) {
-  const todas = [];
-  const POR_GRUPO = 60;
+// Tarefas de um grupo de dias, em páginas de 1000 (limite do Supabase)
+async function buscarGrupo(ids) {
   const PAGINA = 1000;
-  for (let i = 0; i < ids.length; i += POR_GRUPO) {
-    const grupo = ids.slice(i, i + POR_GRUPO);
-    for (let de = 0; ; de += PAGINA) {
-      const { data, error } = await supabase
-        .from("rotina_tarefas")
-        .select("*")
-        .in("dia_id", grupo)
-        .order("ordem", { ascending: true })
-        .order("id", { ascending: true })
-        .range(de, de + PAGINA - 1);
-      if (error) {
-        console.error("Erro ao buscar tarefas:", error.message);
-        break;
-      }
-      todas.push(...(data || []));
-      if (!data || data.length < PAGINA) break;
-    }
+  const todas = [];
+  for (let de = 0; ; de += PAGINA) {
+    const { data, error } = await supabase
+      .from("rotina_tarefas")
+      .select("*")
+      .in("dia_id", ids)
+      .order("ordem", { ascending: true })
+      .order("id", { ascending: true })
+      .range(de, de + PAGINA - 1);
+    if (error) throw error;
+    todas.push(...(data || []));
+    if (!data || data.length < PAGINA) return todas;
   }
-  return todas.sort((a, b) => (a.ordem ?? 0) - (b.ordem ?? 0));
 }
 const MESES = [
   "Janeiro",
@@ -186,9 +180,11 @@ function TarefaItem({
 }
 
 export default function Rotina({ user }) {
-  const [dias, setDias] = useState([]);
-  const [tarefas, setTarefas] = useState({});
-  const [carregando, setCarregando] = useState(true);
+  // Abre com o que estava no aparelho e atualiza por trás
+  const [salvo] = useState(() => lerCache("rotina", user.id));
+  const [dias, setDias] = useState(salvo?.dias || []);
+  const [tarefas, setTarefas] = useState(salvo?.tarefas || {});
+  const [carregando, setCarregando] = useState(!salvo?.dias?.length);
   const [startDate] = useState("");
   const [endDate] = useState("");
   const [gerando, setGerando] = useState(false);
@@ -196,7 +192,9 @@ export default function Rotina({ user }) {
   const [editando, setEditando] = useState(null);
   const [modalClone, setModalClone] = useState(null);
   const [clonando, setClonando] = useState(false);
-  const [diaSelecionado, setDiaSelecionado] = useState(null);
+  const [diaSelecionado, setDiaSelecionado] = useState(
+    () => salvo?.dias?.find((d) => d.data === formatarData(new Date()))?.id || null,
+  );
   const [mesAtual, setMesAtual] = useState(() => {
     const h = new Date();
     return { ano: h.getFullYear(), mes: h.getMonth() };
@@ -229,103 +227,136 @@ export default function Rotina({ user }) {
     }),
   );
 
+  // `tarefas` só tem a chave de um dia depois que ele foi carregado
+  const rodada = useRef(0);
+  const mexidos = useRef(new Set()); // dias alterados durante a busca atual
+  const jaAbriu = useRef(!!diaSelecionado);
+  const [faltou, setFaltou] = useState(false);
+
+  // Muda as tarefas de um dia e avisa a busca em andamento pra não desfazer
+  const mudarDia = (diaId, f) => {
+    mexidos.current.add(diaId);
+    setTarefas((prev) => ({ ...prev, [diaId]: f(prev[diaId] || {}) }));
+  };
+
   const buscarRotina = useCallback(async () => {
-    setCarregando(true);
-    const { data: diasData } = await supabase
+    const vez = ++rodada.current;
+    const atual = () => rodada.current === vez;
+    mexidos.current = new Set();
+    setFaltou(false);
+
+    const { data, error } = await supabase
       .from("rotina_dias")
       .select("*")
       .eq("user_id", user.id)
       .order("data", { ascending: true });
-
-    const anoAtual = new Date().getFullYear();
-    const fimAno = `${anoAtual}-12-31`;
-
-    if (!diasData || diasData.length === 0) {
-      const inicioHoje = formatarData(new Date());
-      const datas = [];
-      let cur = new Date(inicioHoje + "T00:00:00");
-      const fim = new Date(fimAno + "T00:00:00");
-      while (cur <= fim) {
-        datas.push(formatarData(cur));
-        cur.setDate(cur.getDate() + 1);
-      }
-      await supabase
-        .from("rotina_dias")
-        .insert(datas.map((data) => ({ user_id: user.id, data })));
-      const { data: diasNovos } = await supabase
-        .from("rotina_dias")
-        .select("*")
-        .eq("user_id", user.id)
-        .order("data", { ascending: true });
-      setDias(diasNovos || []);
-      setTarefas({});
-      const diaHoje = (diasNovos || []).find((d) => d.data === hoje);
-      if (diaHoje) setDiaSelecionado(diaHoje.id);
-      const h = new Date();
-      setMesAtual({ ano: h.getFullYear(), mes: h.getMonth() });
+    if (!atual()) return;
+    if (error) {
+      // Nunca segue como se estivesse vazia: criaria os dias de novo
+      toast("Não consegui atualizar a rotina: " + error.message, "error");
+      setFaltou(true);
       setCarregando(false);
       return;
     }
 
-    const ultimoDia = diasData[diasData.length - 1].data;
-    if (ultimoDia < fimAno) {
-      const proximoDia = new Date(ultimoDia + "T00:00:00");
-      proximoDia.setDate(proximoDia.getDate() + 1);
+    // Garante os dias até o fim do ano
+    const hojeStr = formatarData(new Date());
+    const fimAno = `${new Date().getFullYear()}-12-31`;
+    let todos = data || [];
+    const ultimo = todos[todos.length - 1]?.data;
+    if (!ultimo || ultimo < fimAno) {
+      const cur = new Date((ultimo || hojeStr) + "T00:00:00");
+      if (ultimo) cur.setDate(cur.getDate() + 1);
       const datas = [];
-      let cur = new Date(formatarData(proximoDia) + "T00:00:00");
-      const fim = new Date(fimAno + "T00:00:00");
-      while (cur <= fim) {
+      while (formatarData(cur) <= fimAno) {
         datas.push(formatarData(cur));
         cur.setDate(cur.getDate() + 1);
       }
-      await supabase
+      const { data: novos } = await supabase
         .from("rotina_dias")
-        .insert(datas.map((data) => ({ user_id: user.id, data })));
+        .insert(datas.map((dia) => ({ user_id: user.id, data: dia })))
+        .select();
+      if (!atual()) return;
+      todos = [...todos, ...(novos || [])].sort((a, b) => (a.data < b.data ? -1 : 1));
     }
 
-    setDias(diasData);
-    const ids = diasData.map((d) => d.id);
-    // O Supabase devolve no máximo 1000 linhas por consulta. Com a rotina do
-    // ano inteiro, buscar tudo de uma vez cortava as tarefas a partir da 4ª
-    // de cada período (vinham só as de ordem 0, 1 e 2). Busca em partes:
-    // grupos de dias (URL curta) e páginas de 1000.
-    const tarefasData = await buscarTarefasDosDias(ids);
-
-    const agrupado = {};
-    diasData.forEach((d) => {
-      agrupado[d.id] = {};
-    });
-    (tarefasData || []).forEach((t) => {
-      if (!agrupado[t.dia_id]) agrupado[t.dia_id] = {};
-      if (!agrupado[t.dia_id][t.periodo]) agrupado[t.dia_id][t.periodo] = [];
-      agrupado[t.dia_id][t.periodo].push(t);
-    });
-
-    setTarefas(agrupado);
-
-    const diaHoje = diasData.find((d) => d.data === hoje);
-    if (diaHoje) {
-      setDiaSelecionado(diaHoje.id);
-      const h = new Date();
-      setMesAtual({ ano: h.getFullYear(), mes: h.getMonth() });
-    } else {
-      setDiaSelecionado(diasData[0]?.id || null);
-      const d = new Date(diasData[0].data + "T00:00:00");
-      setMesAtual({ ano: d.getFullYear(), mes: d.getMonth() });
+    setDias(todos);
+    if (!todos.length) {
+      setCarregando(false);
+      return;
+    }
+    const foco = todos.find((d) => d.data === hojeStr) || todos[0];
+    if (!jaAbriu.current) {
+      jaAbriu.current = true;
+      setDiaSelecionado(foco.id);
+      const dt = new Date(foco.data + "T00:00:00");
+      setMesAtual({ ano: dt.getFullYear(), mes: dt.getMonth() });
     }
 
+    const carregarDias = async (ids) => {
+      try {
+        const lista = await buscarGrupo(ids);
+        if (!atual()) return;
+        const porDia = Object.fromEntries(ids.map((id) => [id, {}]));
+        lista.forEach((t) => {
+          (porDia[t.dia_id][t.periodo] ||= []).push(t);
+        });
+        setTarefas((prev) => {
+          const novo = { ...prev };
+          ids.forEach((id) => {
+            if (!prev[id] || !mexidos.current.has(id)) novo[id] = porDia[id];
+          });
+          return novo;
+        });
+      } catch (e) {
+        if (!atual()) return;
+        console.error("Erro ao buscar tarefas:", e.message);
+        setFaltou(true);
+      }
+    };
+    // Primeiro o mês que está na tela. O resto do ano vem depois, em grupos
+    // (URL curta) buscados ao mesmo tempo, sem segurar a tela.
+    const mes = foco.data.slice(0, 7);
+    await carregarDias(todos.filter((d) => d.data.startsWith(mes)).map((d) => d.id));
+    if (!atual()) return;
     setCarregando(false);
+    const resto = todos.filter((d) => !d.data.startsWith(mes)).map((d) => d.id);
+    const grupos = [];
+    for (let i = 0; i < resto.length; i += 60) grupos.push(resto.slice(i, i + 60));
+    await Promise.all(grupos.map(carregarDias));
   }, [user.id]);
 
   useEffect(() => {
     buscarRotina();
+    return () => {
+      rodada.current++;
+    };
   }, [buscarRotina]);
+
+  // Guarda pra próxima abertura: tudo na memória, só este mês no aparelho
+  useEffect(() => {
+    if (carregando) return;
+    const mes = hoje.slice(0, 7);
+    const doMes = dias.filter((d) => d.data.startsWith(mes) && tarefas[d.id]);
+    gravarCache("rotina", user.id, { dias, tarefas }, {
+      dias,
+      tarefas: Object.fromEntries(doMes.map((d) => [d.id, tarefas[d.id]])),
+    });
+  }, [carregando, dias, tarefas, hoje, user.id]);
+
+  // Clonar e exportar precisam das tarefas de todos os dias envolvidos
+  const aindaCarregando = (ids) => {
+    if (ids.every((id) => tarefas[id])) return false;
+    toast("Ainda estou carregando esses dias. Tente de novo em instantes.", "error");
+    return true;
+  };
 
   useEffect(() => {
     if (dias.length === 0) return;
     const diaHoje = dias.find((d) => d.data === hoje);
     if (!diaHoje) return;
-    const tarefasHoje = tarefas[diaHoje.id] || {};
+    const tarefasHoje = tarefas[diaHoje.id];
+    if (!tarefasHoje) return;
     agendarNotificacoesRotina(tarefasHoje);
   }, [dias, tarefas, hoje]);
 
@@ -414,14 +445,12 @@ export default function Rotina({ user }) {
       .select();
     if (error) {
       toast("Erro: " + error.message, "error");
+      setAdicionando(false);
       return;
     }
-    setTarefas((prev) => ({
-      ...prev,
-      [diaId]: {
-        ...prev[diaId],
-        [periodo]: [...(prev[diaId]?.[periodo] || []), data[0]],
-      },
+    mudarDia(diaId, (dia) => ({
+      ...dia,
+      [periodo]: [...(dia[periodo] || []).filter((t) => t.id !== data[0].id), data[0]],
     }));
     setNovasTarefas((prev) => ({ ...prev, [key]: "" }));
     setAdicionando(false);
@@ -433,14 +462,11 @@ export default function Rotina({ user }) {
       .from("rotina_tarefas")
       .update({ concluida: nova })
       .eq("id", tarefa.id);
-    setTarefas((prev) => ({
-      ...prev,
-      [diaId]: {
-        ...prev[diaId],
-        [periodo]: prev[diaId][periodo].map((t) =>
-          t.id === tarefa.id ? { ...t, concluida: nova } : t,
-        ),
-      },
+    mudarDia(diaId, (dia) => ({
+      ...dia,
+      [periodo]: (dia[periodo] || []).map((t) =>
+        t.id === tarefa.id ? { ...t, concluida: nova } : t,
+      ),
     }));
   };
 
@@ -453,14 +479,9 @@ export default function Rotina({ user }) {
       toast("Erro ao deletar: " + error.message, "error");
       return;
     }
-    setTarefas((prev) => ({
-      ...prev,
-      [diaId]: {
-        ...prev[diaId],
-        [periodo]: (prev[diaId]?.[periodo] || []).filter(
-          (t) => t.id !== tarefaId,
-        ),
-      },
+    mudarDia(diaId, (dia) => ({
+      ...dia,
+      [periodo]: (dia[periodo] || []).filter((t) => t.id !== tarefaId),
     }));
   };
 
@@ -474,14 +495,11 @@ export default function Rotina({ user }) {
       .from("rotina_tarefas")
       .update({ texto: novoTexto.trim() })
       .eq("id", tarefa.id);
-    setTarefas((prev) => ({
-      ...prev,
-      [diaId]: {
-        ...prev[diaId],
-        [periodo]: prev[diaId][periodo].map((t) =>
-          t.id === tarefa.id ? { ...t, texto: novoTexto.trim() } : t,
-        ),
-      },
+    mudarDia(diaId, (dia) => ({
+      ...dia,
+      [periodo]: (dia[periodo] || []).map((t) =>
+        t.id === tarefa.id ? { ...t, texto: novoTexto.trim() } : t,
+      ),
     }));
     setEditando(null);
   };
@@ -491,6 +509,7 @@ export default function Rotina({ user }) {
       "Apagar toda a rotina? Isso não pode ser desfeito.",
     );
     if (!ok) return;
+    rodada.current++; // descarta busca em andamento
     const ids = dias.map((d) => d.id);
     await supabase.from("rotina_tarefas").delete().in("dia_id", ids);
     await supabase.from("rotina_dias").delete().eq("user_id", user.id);
@@ -518,6 +537,7 @@ export default function Rotina({ user }) {
 
   const confirmarClone = async () => {
     if (clonando || diasSelecionadosClone.length === 0) return;
+    if (aindaCarregando([modalClone, ...diasSelecionadosClone])) return;
     setClonando(true);
     const diaOrigemId = modalClone;
     const tarefasOrigem = PERIODOS.flatMap((p) =>
@@ -589,10 +609,7 @@ export default function Rotina({ user }) {
     const oldIndex = itens.findIndex((t) => t.id === active.id);
     const newIndex = itens.findIndex((t) => t.id === over.id);
     const novaOrdem = arrayMove(itens, oldIndex, newIndex);
-    setTarefas((prev) => ({
-      ...prev,
-      [diaId]: { ...prev[diaId], [periodo]: novaOrdem },
-    }));
+    mudarDia(diaId, (dia) => ({ ...dia, [periodo]: novaOrdem }));
     await Promise.all(
       novaOrdem.map((t, i) =>
         supabase.from("rotina_tarefas").update({ ordem: i }).eq("id", t.id),
@@ -1491,6 +1508,7 @@ export default function Rotina({ user }) {
                 <div style={{ display: "flex", gap: 8 }}>
                   <button
                     onClick={async () => {
+                      if (aindaCarregando(diasSelecionadosPdf)) return;
                       await exportarPdfDias(diasSelecionadosPdf);
                       setModalExportPdf(false);
                       setDiasSelecionadosPdf([]);
@@ -1847,7 +1865,18 @@ export default function Rotina({ user }) {
                 </div>
               </div>
 
-              {PERIODOS.map((periodo) => {
+              {!tarefas[diaSel.id] && (
+                <div style={{ textAlign: "center", color: "#94a3b8", fontSize: 13, padding: "20px 0" }}>
+                  {faltou ? (
+                    <button type="button" className="rotina-btn-clonar" style={{ width: "auto", padding: "8px 14px" }} onClick={buscarRotina}>
+                      Não consegui carregar. Tentar de novo
+                    </button>
+                  ) : (
+                    "Carregando esse dia..."
+                  )}
+                </div>
+              )}
+              {tarefas[diaSel.id] && PERIODOS.map((periodo) => {
                 const key = `${diaSel.id}_${periodo}`;
                 const itens = tarefas[diaSel.id]?.[periodo] || [];
                 return (
