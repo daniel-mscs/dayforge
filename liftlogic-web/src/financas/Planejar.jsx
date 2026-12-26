@@ -7,7 +7,7 @@ import {
   CATEGORIAS, CORES_CATEGORIA, GRUPOS, INVEST_TIPOS, REGRAS_PRONTAS, contaPaga, dataBR, dataLocal, deIdx, fmtBRL, grupoDaCategoria,
   idxMes, limparPessoa, nomeMes, num, paraCampo, r2, soma,
 } from "../lib/financas";
-import { Barra, Bloco, Botao, Campo, Chips, COR, Folha, Linha, Marcar, Ponto, QuemE, Valor, Vazio } from "./ui";
+import { Barra, Bloco, Botao, Campo, Chips, COR, Folha, Linha, Marcar, Par, Ponto, QuemE, Valor, Vazio } from "./ui";
 
 export default function Planejar({ fin, m, i, pessoas, lancar, editar, abrirRegra }) {
   const { d } = fin;
@@ -18,6 +18,8 @@ export default function Planejar({ fin, m, i, pessoas, lancar, editar, abrirRegr
   const [guardar, setGuardar] = useState(null);
   const [clonar, setClonar] = useState(false);
   const pagas = m.contas.filter(contaPaga);
+  const planejadoPagas = soma(pagas, (c) => c.planejado);
+  const pagoTotal = soma(pagas, (c) => c.valor_pago);
 
   const [confirmarPago, pagando] = useTravado(async () => {
     const v = num(pagar.valor);
@@ -59,15 +61,27 @@ export default function Planejar({ fin, m, i, pessoas, lancar, editar, abrirRegr
         ) : (
           <>
             <Barra total={m.contas.length} partes={[{ v: pagas.length, cor: "#0d9f6e", nome: "Pagas" }]} altura={8} />
-            <div style={{ marginTop: 8 }}>
+            <div style={{ margin: "8px 0 4px" }}>
+              <Par nome="Planejado no mês" valor={fmtBRL(planejadoPagas + m.totalPendente)} />
+              <Par nome="Realmente paguei" valor={fmtBRL(pagoTotal)} />
+              {pagas.length > 0 && <Par nome="Diferença nas que já paguei" valor={<Diferenca planejado={planejadoPagas} pago={pagoTotal} />} />}
+            </div>
+            <div>
               {[...m.pendentes, ...pagas].map((c) => (
                 <div key={c.id} style={{ display: "flex", alignItems: "center", gap: 10 }}>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <Linha
                       nome={c.nome}
-                      apagado={contaPaga(c)}
-                      detalhe={contaPaga(c) ? `✓ Paga${c.data_pago ? ` em ${dataBR(c.data_pago)}` : ""}` : "Falta pagar"}
+                      detalhe={
+                        contaPaga(c) ? (
+                          <>
+                            ✓ Paga{c.data_pago && ` em ${dataBR(c.data_pago)}`}<br />
+                            Planejado: {fmtBRL(c.planejado)}
+                          </>
+                        ) : "Falta pagar"
+                      }
                       valor={fmtBRL(contaPaga(c) ? c.valor_pago : c.planejado)}
+                      extra={contaPaga(c) ? <Diferenca planejado={c.planejado} pago={c.valor_pago} /> : "planejado"}
                       onClick={() => editar("conta", c)}
                     />
                   </div>
@@ -193,6 +207,13 @@ export default function Planejar({ fin, m, i, pessoas, lancar, editar, abrirRegr
       {clonar && <Clonar fin={fin} i={i} onFechar={() => setClonar(false)} />}
     </>
   );
+}
+
+// Quanto o pago ficou acima ou abaixo do planejado
+function Diferenca({ planejado, pago }) {
+  const dif = r2(Number(pago) - Number(planejado));
+  if (!dif) return <span style={{ color: "#34d399" }}>✓ igual</span>;
+  return <span style={{ color: dif > 0 ? COR.aviso : "#34d399" }}>{fmtBRL(Math.abs(dif))} {dif > 0 ? "a mais" : "a menos"}</span>;
 }
 
 function NovoRecorrente({ fin, pessoas, onFechar }) {
