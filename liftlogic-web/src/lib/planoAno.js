@@ -1,0 +1,110 @@
+// Plano do ano: projeção que o usuário preenche na mão. Funções puras.
+// Formato: planos[ano] = { saldo, linhas: [{ id, tipo, nome, valores[12] }] }
+// tipo: "entra" ou um dos GRUPOS da regra (essenciais, desejos, futuro).
+import { MESES, REGRA_PADRAO, calcularMes, deIdx, grupoDaCategoria, idxMes, r2, soma } from "./financas.js";
+
+export const TIPOS_PLANO = [
+  { id: "entra", nome: "Entra", titulo: "O que entra", cor: "#0ea5e9", vazio: "Salário, 13º, férias, extras." },
+  { id: "essenciais", nome: "Essencial", titulo: "Essenciais e fixas", cor: "#6366f1", vazio: "Moradia, mercado, contas, transporte, IPVA." },
+  { id: "desejos", nome: "Desejo", titulo: "Desejos", cor: "#d97706", vazio: "Lazer, viagem, compras, presentes." },
+  { id: "futuro", nome: "Guardar", titulo: "Guardar e investir", cor: "#0d9f6e", vazio: "Reserva de emergência e aportes." },
+];
+export const SAIDAS = ["essenciais", "desejos", "futuro"];
+
+// Sugestões de nome. `meses` já marca quando costuma acontecer.
+export const SUGESTOES = {
+  entra: [{ nome: "Salário" }, { nome: "13º salário", meses: [10, 11] }, { nome: "Férias (1/3)", meses: [0] }, { nome: "Extras" }],
+  essenciais: [
+    { nome: "Moradia" }, { nome: "Mercado" }, { nome: "Contas da casa" }, { nome: "Transporte" }, { nome: "Saúde" },
+    { nome: "IPVA", meses: [0] }, { nome: "IPTU", meses: [1] }, { nome: "Seguro", meses: [0] },
+  ],
+  desejos: [{ nome: "Lazer" }, { nome: "Assinaturas" }, { nome: "Compras" }, { nome: "Viagem", meses: [6] }, { nome: "Natal", meses: [11] }],
+  futuro: [{ nome: "Reserva de emergência" }, { nome: "Investimentos" }],
+};
+
+const DOZE = Array.from({ length: 12 }, (_, m) => m);
+export const totalLinha = (l) => soma(l.valores, (v) => v);
+export const valoresIguais = (valor, meses = DOZE) => DOZE.map((m) => (meses.includes(m) ? r2(valor) : 0));
+
+// "Todo mês", "Nov, Dez" ou "10 meses"; avisa quando o valor varia
+export function quando(l) {
+  const com = DOZE.filter((m) => l.valores[m] > 0);
+  const varia = new Set(com.map((m) => l.valores[m])).size > 1;
+  const texto =
+    com.length === 12 ? "Todo mês" : com.length <= 4 ? com.map((m) => MESES[m].slice(0, 3)).join(", ") : `${com.length} meses`;
+  return { texto, varia, porMes: varia ? null : l.valores[com[0]] || 0 };
+}
+
+export function calcularPlano(plano) {
+  const linhas = plano?.linhas || [];
+  const saldo = Number(plano?.saldo) || 0;
+  let acumulado = saldo;
+  const meses = DOZE.map((m) => {
+    const de = (t) => soma(linhas.filter((l) => l.tipo === t), (l) => l.valores[m]);
+    const x = { m, entra: de("entra"), essenciais: de("essenciais"), desejos: de("desejos"), futuro: de("futuro") };
+    x.sobra = r2(x.entra - x.essenciais - x.desejos - x.futuro);
+    acumulado = r2(acumulado + x.sobra);
+    return { ...x, acumulado };
+  });
+  const t = Object.fromEntries(["entra", ...SAIDAS, "sobra"].map((k) => [k, soma(meses, (x) => x[k])]));
+  return {
+    meses, saldo, ...t,
+    gasto: r2(t.essenciais + t.desejos),
+    final: acumulado,
+    apertado: meses.reduce((a, b) => (b.sobra < a.sobra ? b : a)),
+    vermelhos: meses.filter((x) => x.sobra < 0),
+    acaba: meses.find((x) => x.acumulado < 0) || null,
+  };
+}
+
+// O que aconteceu de verdade nos meses já fechados do ano que têm lançamento
+export function realDoAno(d, ano, idxHoje, regra) {
+  const ms = DOZE.filter((m) => idxMes(ano, m) < idxHoje)
+    .map((m) => ({ m, r: calcularMes(d, idxMes(ano, m), regra) }))
+    .filter((x) => x.r.temDados);
+  if (!ms.length) return null;
+  return {
+    meses: ms.map((x) => x.m),
+    entra: soma(ms, (x) => x.r.renda),
+    gasto: soma(ms, (x) => x.r.totalMeu),
+    futuro: soma(ms, (x) => x.r.totalInvest),
+  };
+}
+
+// Rascunho com o que o app já sabe: renda média, recorrentes, parcelas já
+// feitas e a média do resto. Só a parte do usuário, sem a de outras pessoas.
+export function rascunhoDoAno(d, ano, idxHoje, regra = REGRA_PADRAO, novoId) {
+  const linhas = [];
+  const por = (tipo, nome, valores) => valores.some((v) => v > 0) && linhas.push({ id: novoId(), tipo, nome, valores });
+  const fechados = [1, 2, 3].map((k) => calcularMes(d, idxHoje - k, regra)).filter((m) => m.temDados);
+  const media = (f) => (fechados.length ? r2(fechados.reduce((s, m) => s + f(m), 0) / fechados.length) : 0);
+  por("entra", "Renda (média)", valoresIguais(media((m) => m.renda)));
+
+  const recs = d.recorrentes.filter((r) => !r.pessoa);
+  const nomes = new Set(d.recorrentes.map((r) => r.nome));
+  const investe = recs.filter((r) => r.tipo === "investimento");
+  recs.forEach((r) => {
+    const tipo =
+      r.tipo === "investimento" ? "futuro" : r.tipo === "conta" ? "essenciais" : grupoDaCategoria(r.categoria, regra);
+    por(tipo, r.nome, valoresIguais(r.valor));
+  });
+  if (!investe.length) por("futuro", "Investimentos (média)", valoresIguais(media((m) => m.totalInvest)));
+
+  const parcelas = d.cartao.filter((c) => Number(c.ano) === ano && c.total_parcelas > 1 && c.meu > 0);
+  ["essenciais", "desejos"].forEach((g) => {
+    por(
+      g, g === "desejos" ? "Parcelas do cartão (desejos)" : "Parcelas do cartão (essenciais)",
+      DOZE.map((m) => soma(parcelas.filter((c) => Number(c.mes) === m && grupoDaCategoria(c.categoria || "Outros", regra) === g), (c) => c.meu)),
+    );
+    const resto = (m) =>
+      soma(m.destinos.filter((x) => x.grupo === g && !nomes.has(x.nome) && !(x.item?.total_parcelas > 1)), (x) => x.valor);
+    por(g, g === "desejos" ? "Outros desejos (média)" : "Outros essenciais (média)", valoresIguais(media(resto)));
+  });
+  return linhas;
+}
+
+// Em novembro e dezembro já faz sentido planejar o ano que vem
+export function anoInicial(idxHoje) {
+  const { ano, mes } = deIdx(idxHoje);
+  return mes >= 10 ? ano + 1 : ano;
+}

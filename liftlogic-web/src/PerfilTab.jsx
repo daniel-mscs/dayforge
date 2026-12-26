@@ -1122,7 +1122,7 @@ export default function PerfilTab({
             <div className="ajuda-body">
               <strong>Planejar</strong>
               <p>
-                Contas que se repetem, limite por categoria, metas e a regra 50/30/20, que você pode ajustar.
+                Contas que se repetem, limite por categoria, metas e a regra 50/30/20, que você pode ajustar. Em "O ano inteiro" você preenche as projeções do ano e vê quanto sobra em cada mês e no total.
               </p>
             </div>
           </div>

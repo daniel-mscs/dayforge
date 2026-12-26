@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight, CreditCard, House, List, ListChecks, Plus, T
 import { agendarNotificacaoContasPendentes } from "./lib/notifications";
 import { calcularMes, dataLocal, idxDaData, itensDePessoas, nomeMes, resumoPessoas } from "./lib/financas";
 import { useFinancas } from "./financas/useFinancas";
-import { Botao, COR, Vazio } from "./financas/ui";
+import { Botao, Chips, COR, Vazio } from "./financas/ui";
 import Lancar from "./financas/Lancar";
 import VisaoGeral from "./financas/VisaoGeral";
 import Extrato from "./financas/Extrato";
@@ -11,6 +11,7 @@ import CartaoAba from "./financas/CartaoAba";
 import Pessoas from "./financas/Pessoas";
 import Investir from "./financas/Investir";
 import Planejar, { AjustarRegra } from "./financas/Planejar";
+import PlanoAno from "./financas/PlanoAno";
 
 const ABAS = [
   { id: "inicio", nome: "Início", icone: House },
@@ -31,6 +32,7 @@ export default function SmartPocket({ user }) {
   const [filtro, setFiltro] = useState(null);
   const [qualCartao, setQualCartao] = useState("todos");
   const [alvo, setAlvo] = useState(null); // o que está sendo lançado/editado
+  const [planejarAno, setPlanejarAno] = useState(false);
   const [ajustarRegra, setAjustarRegra] = useState(false);
 
   const m = useMemo(() => calcularMes(d, i, regra), [d, i, regra]);
@@ -71,6 +73,7 @@ export default function SmartPocket({ user }) {
     );
 
   const seta = { width: 40, height: 40, background: "none", border: "none", color: "#a5b4fc", display: "grid", placeItems: "center", cursor: "pointer" };
+  const noAno = aba === "planejar" && planejarAno; // o plano do ano tem o próprio seletor
   const comum = { fin, m, i, idxHoje, editar, lancar: setAlvo };
 
   return (
@@ -79,7 +82,7 @@ export default function SmartPocket({ user }) {
         <h2 className="title-divisao" style={{ margin: 0, fontSize: "1.2rem", display: "flex", alignItems: "center", gap: 8 }}>
           <Wallet size={20} color="#818cf8" /> Finanças
         </h2>
-        <div style={{ display: "flex", alignItems: "center", background: "#181d28", border: "1px solid #ffffff10", borderRadius: 12 }}>
+        <div style={{ display: noAno ? "none" : "flex", alignItems: "center", background: "#181d28", border: "1px solid #ffffff10", borderRadius: 12 }}>
           <button type="button" aria-label="Mês anterior" style={seta} onClick={() => setI(i - 1)}><ChevronLeft size={18} /></button>
           <button type="button" title="Voltar pro mês atual" onClick={() => setI(idxHoje)} style={{ background: "none", border: "none", color: COR.txt, fontSize: 13, fontWeight: 700, minWidth: 116, minHeight: 40, cursor: "pointer" }}>
             {nomeMes(i).replace("/", " ")}
@@ -101,16 +104,20 @@ export default function SmartPocket({ user }) {
         })}
       </nav>
 
-      <Botao onClick={() => setAlvo({ tipo: { cartao: "cartao", pessoas: "divida", investir: "investimento", planejar: "conta" }[aba] || "gasto" })}>
+      {!noAno && <Botao onClick={() => setAlvo({ tipo: { cartao: "cartao", pessoas: "divida", investir: "investimento", planejar: "conta" }[aba] || "gasto" })}>
         <Plus size={18} /> Lançar
-      </Botao>
+      </Botao>}
 
       {aba === "inicio" && <VisaoGeral {...comum} pessoas={pessoas} irPara={irPara} abrirRegra={() => setAjustarRegra(true)} />}
       {aba === "extrato" && <Extrato key={filtro || "tudo"} {...comum} filtroInicial={filtro} />}
       {aba === "cartao" && <CartaoAba {...comum} key={i} qual={qualCartao} setQual={setQualCartao} setI={setI} pessoas={nomes} />}
       {aba === "pessoas" && <Pessoas {...comum} pessoas={pessoas} />}
       {aba === "investir" && <Investir {...comum} user={user} />}
-      {aba === "planejar" && <Planejar {...comum} pessoas={nomes} abrirRegra={() => setAjustarRegra(true)} />}
+      {aba === "planejar" && (
+        <Chips opcoes={[{ id: false, nome: "O mês" }, { id: true, nome: "O ano inteiro" }]} valor={planejarAno} onChange={setPlanejarAno} />
+      )}
+      {noAno && <PlanoAno fin={fin} idxHoje={idxHoje} />}
+      {aba === "planejar" && !noAno && <Planejar {...comum} pessoas={nomes} abrirRegra={() => setAjustarRegra(true)} />}
 
       {alvo && <Lancar fin={fin} i={i} alvo={alvo} pessoas={nomes} onFechar={() => setAlvo(null)} />}
       {ajustarRegra && <AjustarRegra fin={fin} renda={m.renda} onFechar={() => setAjustarRegra(false)} />}

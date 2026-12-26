@@ -50,6 +50,10 @@ export function useFinancas(user) {
   const chavePulos = `dayforge-fin-pulos-${user.id}`;
   const [regra, setRegra] = useState(() => ({ ...REGRA_PADRAO, ...lerLocal(chaveRegra, {}) }));
 
+  // Plano do ano. Vai no mesmo jsonb "regra" da conta, na chave "planos"
+  const chavePlanos = `dayforge-fin-planos-${user.id}`;
+  const [planos, setPlanos] = useState(() => lerLocal(chavePlanos, {}));
+
   const carregar = useCallback(async () => {
     const chaves = Object.keys(TABELAS);
     const [temCol, cfg, ...res] = await Promise.all([
@@ -75,10 +79,23 @@ export function useFinancas(user) {
     setColunas(temCol);
     if (cfg.data) {
       setConfig(cfg.data);
-      if (cfg.data.regra) setRegra({ ...REGRA_PADRAO, ...cfg.data.regra });
+      const { planos: daConta, ...regraConta } = cfg.data.regra || {};
+      if (cfg.data.regra) setRegra({ ...REGRA_PADRAO, ...regraConta });
+      if (daConta) {
+        setPlanos(daConta);
+        gravarLocal(chavePlanos, daConta);
+      } else if (temCol) {
+        // O SQL foi rodado depois: sobe o plano que só existia neste aparelho
+        const locais = lerLocal(chavePlanos, {});
+        if (Object.keys(locais).length)
+          await supabase
+            .from("financeiro_config")
+            .update({ regra: { ...REGRA_PADRAO, ...lerLocal(chaveRegra, {}), ...regraConta, planos: locais } })
+            .eq("user_id", user.id);
+      }
     }
     setEstado("pronto");
-  }, [user.id]);
+  }, [user.id, chavePlanos, chaveRegra]);
 
   useEffect(() => {
     carregar();
@@ -202,7 +219,14 @@ export function useFinancas(user) {
   const salvarRegra = async (nova) => {
     setRegra(nova);
     gravarLocal(chaveRegra, nova);
-    if (colunas) await gravarConfig({ regra: nova });
+    if (colunas) await gravarConfig({ regra: { ...nova, planos } });
+  };
+  const salvarPlano = async (ano, plano) => {
+    const novos = { ...planos, [ano]: plano };
+    if (colunas && !(await gravarConfig({ regra: { ...regra, planos: novos } }))) return false;
+    setPlanos(novos);
+    gravarLocal(chavePlanos, novos);
+    return true;
   };
 
   // ── Reembolsos: dinheiro que alguém devolveu entra no saldo, mas não é renda
@@ -270,9 +294,9 @@ export function useFinancas(user) {
   };
 
   return {
-    d, config, regra, estado, colunas, carregar,
+    d, config, regra, planos, estado, colunas, carregar,
     inserir, atualizar, atualizarCompra, atualizarCompras, apagar,
-    salvarLimite, salvarSaldo, salvarMetaInvest, salvarRegra,
+    salvarLimite, salvarSaldo, salvarMetaInvest, salvarRegra, salvarPlano,
     somarReembolso, acharReembolso, tirarReembolso, aplicarRecorrentes, pularRecorrente,
   };
 }
