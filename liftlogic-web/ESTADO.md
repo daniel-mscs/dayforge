@@ -65,7 +65,7 @@ Rodar o gradlew com `bash`, sem `chmod`, pra não mudar o modo do arquivo no git
 A anon key é pública (vai no JS do site). Se não tiver, dá pra ler do site publicado `dayforge-web.vercel.app` (host liberado no ambiente "dayforge") e guardar num arquivo FORA do repo. O Android SDK não vem no container: baixar de `dl.google.com` (cmdline-tools + `platforms;android-36` + `build-tools;36.0.0`) em `/root/android-sdk` e criar `android/local.properties` com `sdk.dir`.
 
 ## Pendências antigas
-- O Daniel precisa rodar `supabase/financas_pessoas.sql`. Enquanto não rodar, a separação por pessoa funciona pela etiqueta no nome.
+- `supabase/financas_pessoas.sql` já foi rodado (26/12/2026, colunas conferidas pela API).
 - O Daniel precisa rodar `supabase/tecnica_exercicio.sql` (coluna `tecnica`). Enquanto não rodar, a técnica fica salva na observação e funciona igual.
 - RPG:
   - Refazer os vídeos dos níveis 1, 2 e 4 sem a transformação no meio (o Daniel gera no Flow).
