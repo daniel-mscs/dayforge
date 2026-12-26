@@ -108,3 +108,48 @@ export function anoInicial(idxHoje) {
   const { ano, mes } = deIdx(idxHoje);
   return mes >= 10 ? ano + 1 : ano;
 }
+
+// ── Salário, férias e 13º de quem é CLT ──────────────────────────────
+// Estimativa em cima do líquido que a pessoa informa, sem tabela de INSS/IR
+// (muda todo ano). Com o bruto fica mais perto: a 1ª parcela do 13º e os dias
+// vendidos são calculados sobre ele, sem desconto.
+export const OPCOES_FERIAS = [
+  { id: "30", nome: "30 dias", dias: 30 },
+  { id: "20v", nome: "20 e vendo 10", dias: 20, vende: true },
+  { id: "20", nome: "20 dias", dias: 20 },
+  { id: "15", nome: "15 dias", dias: 15 },
+];
+const NOMES_CLT = ["Salário", "Férias", "Férias (1/3)", "13º salário", "Renda (média)"];
+// Linhas que o cálculo troca, pra renda não contar duas vezes
+export const ehDoCLT = (l) => l.tipo === "entra" && NOMES_CLT.includes(l.nome);
+
+// f = { liquido, bruto, mes (0 a 11 ou null = sem férias), opcao, decimoNasFerias }
+export function calcularCLT(f) {
+  const L = r2(f.liquido);
+  const B = Math.max(L, r2(f.bruto));
+  const salario = valoresIguais(L);
+  const ferias = Array(12).fill(0);
+  const decimo = Array(12).fill(0);
+  const temFerias = f.mes !== null && f.mes !== undefined;
+  const o = OPCOES_FERIAS.find((x) => x.id === f.opcao) || OPCOES_FERIAS[0];
+  const parte = o.dias / 30;
+  const adiantado = temFerias ? r2(L * parte) : 0;
+  const terco = temFerias ? r2((L / 3) * parte) : 0;
+  const vendidos = temFerias && o.vende ? r2((B / 3) * (4 / 3)) : 0;
+  if (temFerias) {
+    ferias[f.mes] = r2(adiantado + terco + vendidos);
+    // Os dias de férias já foram pagos: o salário seguinte vem menor
+    if (f.mes < 11) salario[f.mes + 1] = r2(L - adiantado);
+  }
+  const primeira = r2(Math.min(L, B / 2));
+  decimo[temFerias && f.decimoNasFerias ? f.mes : 10] += primeira;
+  decimo[11] = r2(decimo[11] + L - primeira);
+  return {
+    linhas: [
+      { nome: "Salário", valores: salario },
+      ...(temFerias ? [{ nome: "Férias", valores: ferias }] : []),
+      { nome: "13º salário", valores: decimo },
+    ].map((l) => ({ ...l, tipo: "entra" })),
+    adiantado, terco, vendidos, primeira, segunda: r2(L - primeira),
+  };
+}

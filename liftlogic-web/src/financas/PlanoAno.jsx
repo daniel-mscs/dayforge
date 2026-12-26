@@ -1,11 +1,11 @@
 import React, { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Pencil, Trash2 } from "lucide-react";
+import { Calculator, ChevronLeft, ChevronRight, Pencil, Trash2 } from "lucide-react";
 import { toast } from "../lib/toast";
 import { askConfirm } from "../lib/confirm";
 import { useTravado } from "../lib/useTravado";
 import { MESES, fmtBRL, gerarUUID, num, paraCampo, r2, soma } from "../lib/financas";
 import {
-  SAIDAS, SUGESTOES, TIPOS_PLANO, anoInicial, calcularPlano, quando, rascunhoDoAno, realDoAno, totalLinha, valoresIguais,
+  OPCOES_FERIAS, SAIDAS, SUGESTOES, TIPOS_PLANO, anoInicial, calcularCLT, calcularPlano, ehDoCLT, quando, rascunhoDoAno, realDoAno, totalLinha, valoresIguais,
 } from "../lib/planoAno";
 import { Barra, Bloco, Botao, Campo, Chips, COR, Folha, Linha, Marcar, Par, Ponto, Valor, Vazio } from "./ui";
 
@@ -17,6 +17,7 @@ export default function PlanoAno({ fin, idxHoje }) {
   const { d, planos, regra, colunas } = fin;
   const [ano, setAno] = useState(() => anoInicial(idxHoje));
   const [linha, setLinha] = useState(null);
+  const [clt, setClt] = useState(false);
   const [saldo, setSaldo] = useState(null);
   const [mesSel, setMesSel] = useState(null);
   const plano = planos[ano] || { saldo: 0, linhas: [] };
@@ -42,7 +43,7 @@ export default function PlanoAno({ fin, idxHoje }) {
         : rascunhoDoAno(d, ano, idxHoje, regra, gerarUUID);
     if (!linhas.length) return toast("Ainda não tenho lançamentos pra montar o rascunho.", "error");
     const inicial = origem === "anterior" ? anterior.final : plano.saldo;
-    if (await fin.salvarPlano(ano, { saldo: inicial, linhas })) toast("Pronto. Agora ajuste os valores.", "success");
+    if (await fin.salvarPlano(ano, { ...(origem === "anterior" ? planos[ano - 1] : plano), saldo: inicial, linhas })) toast("Pronto. Agora ajuste os valores.", "success");
   });
   const salvarSaldo = async () => {
     if (await fin.salvarPlano(ano, { ...plano, saldo: r2(num(saldo)) })) setSaldo(null);
@@ -82,6 +83,7 @@ export default function PlanoAno({ fin, idxHoje }) {
             <Vazio>Preencha o que entra, o que sai e o que quer guardar. Eu mostro quanto sobra em cada mês e no ano.</Vazio>
             <div style={{ display: "grid", gap: 8 }}>
               <Botao onClick={() => setLinha({ tipo: "entra" })}>Preencher do zero</Botao>
+              <Botao tipo="leve" onClick={() => setClt(true)}><Calculator size={16} /> Calcular salário, férias e 13º</Botao>
               {anterior && <Botao tipo="leve" disabled={comecando} onClick={() => comecar("anterior")}>Copiar o plano de {ano - 1}</Botao>}
               <Botao tipo="leve" disabled={comecando} onClick={() => comecar("app")}>Começar com o que já lancei</Botao>
             </div>
@@ -197,6 +199,9 @@ export default function PlanoAno({ fin, idxHoje }) {
               acao={<Botao pequeno tipo="leve" aria-label={`Adicionar em ${t.titulo}`} onClick={() => setLinha({ tipo: t.id })}>+ Adicionar</Botao>}
             >
               {!ls.length && <Vazio>{t.vazio}</Vazio>}
+              {t.id === "entra" && (
+                <Botao pequeno tipo="leve" style={{ width: "100%", marginBottom: 8 }} onClick={() => setClt(true)}><Calculator size={15} /> Calcular salário, férias e 13º</Botao>
+              )}
               {ls.map((l) => {
                 const q = quando(l);
                 return (
@@ -248,12 +253,78 @@ export default function PlanoAno({ fin, idxHoje }) {
           onApagar={() => fin.salvarPlano(ano, { ...plano, linhas: plano.linhas.filter((l) => l.id !== linha.id) })}
         />
       )}
+      {clt && <CalcularCLT plano={plano} ano={ano} onFechar={() => setClt(false)} onSalvar={(p) => fin.salvarPlano(ano, p)} />}
       {saldo !== null && (
         <Folha titulo={`Quanto já tem no começo de ${ano}`} sub="Dinheiro na conta, sem os investimentos" onFechar={() => setSaldo(null)} rodape={<Botao style={{ flex: 1 }} onClick={salvarSaldo}>Salvar</Botao>}>
           <input autoFocus aria-label="Saldo no começo do ano" inputMode="text" placeholder="0,00" value={saldo} onChange={(e) => setSaldo(e.target.value.replace(/[^\d.,-]/g, ""))} style={{ fontSize: 24, fontWeight: 800, height: 58 }} />
         </Folha>
       )}
     </>
+  );
+}
+
+function CalcularCLT({ plano, ano, onFechar, onSalvar }) {
+  const atual = plano.linhas.find((l) => l.tipo === "entra" && l.nome === "Salário");
+  const [f, setF] = useState(() => ({
+    liquido: atual ? paraCampo(Math.max(...atual.valores)) : "", bruto: "", mes: 0, opcao: "30", decimoNasFerias: false, ...plano.clt,
+  }));
+  const set = (x) => setF((p) => ({ ...p, ...x }));
+  const L = num(f.liquido);
+  const r = calcularCLT({ ...f, liquido: L, bruto: num(f.bruto) });
+  const trocadas = plano.linhas.filter(ehDoCLT);
+  const comFerias = f.mes !== null;
+  const dias = OPCOES_FERIAS.find((o) => o.id === f.opcao).dias;
+  const [salvar, salvando] = useTravado(async () => {
+    if (L <= 0) return toast("Informe quanto cai na conta!", "error");
+    if (num(f.bruto) && num(f.bruto) < L) return toast("O bruto não pode ser menor que o líquido.", "error");
+    const novas = r.linhas.map((l) => ({ ...l, id: gerarUUID() }));
+    if (await onSalvar({ ...plano, clt: f, linhas: [...plano.linhas.filter((l) => !ehDoCLT(l)), ...novas] })) {
+      toast("Salário, férias e 13º no plano!", "success");
+      onFechar();
+    }
+  });
+  const nota = { margin: "8px 0 0", fontSize: 12, color: COR.sub, lineHeight: 1.45 };
+  return (
+    <Folha titulo="Salário, férias e 13º" sub={`Plano de ${ano}`} onFechar={onFechar} rodape={<Botao style={{ flex: 1 }} disabled={salvando} onClick={salvar}>Colocar no plano</Botao>}>
+      <Campo nome="Salário líquido (o que cai na conta)"><Valor grande value={f.liquido} onChange={(liquido) => set({ liquido })} /></Campo>
+      <Campo nome="Salário bruto (opcional, deixa a conta mais certa)"><Valor value={f.bruto} onChange={(bruto) => set({ bruto })} /></Campo>
+      <Campo nome="Mês das férias">
+        <Chips
+          valor={f.mes === null ? "nao" : f.mes} onChange={(m) => set({ mes: m === "nao" ? null : m })}
+          opcoes={[...TODOS.map((m) => ({ id: m, nome: MESES[m].slice(0, 3) })), { id: "nao", nome: "Sem férias" }]}
+        />
+      </Campo>
+      {comFerias && (
+        <>
+          <Campo nome="Quantos dias"><Chips opcoes={OPCOES_FERIAS} valor={f.opcao} onChange={(opcao) => set({ opcao })} /></Campo>
+          <Marcar checked={f.decimoNasFerias} onChange={(decimoNasFerias) => set({ decimoNasFerias })}>Recebo a 1ª parcela do 13º junto com as férias</Marcar>
+        </>
+      )}
+      {L > 0 && (
+        <div style={{ marginTop: 14, padding: "8px 14px 12px", borderRadius: 12, background: COR.campo }}>
+          {comFerias && (
+            <>
+              <Par nome={`${dias} dias adiantados`} valor={fmtBRL(r.adiantado)} />
+              <Par nome="1/3 das férias" valor={fmtBRL(r.terco)} />
+              {r.vendidos > 0 && <Par nome="10 dias vendidos" valor={fmtBRL(r.vendidos)} />}
+              <Par forte nome={`Férias em ${MESES[f.mes]}`} valor={fmtBRL(r.adiantado + r.terco + r.vendidos)} />
+              {f.mes < 11 && <Par nome={`Salário de ${MESES[f.mes + 1]}`} valor={fmtBRL(L - r.adiantado)} />}
+            </>
+          )}
+          <Par nome={`13º, 1ª parcela (${MESES[comFerias && f.decimoNasFerias ? f.mes : 10]})`} valor={fmtBRL(r.primeira)} />
+          <Par nome="13º, 2ª parcela (Dezembro)" valor={fmtBRL(r.segunda)} />
+          {comFerias && (
+            <p style={nota}>
+              {f.mes < 11
+                ? `As férias caem adiantadas, por isso o salário de ${MESES[f.mes + 1]} vem menor.`
+                : `As férias caem adiantadas. O salário menor vem em janeiro de ${ano + 1}, então desconte lá.`}
+            </p>
+          )}
+        </div>
+      )}
+      <p style={nota}>É uma estimativa pra 12 meses trabalhados no ano. INSS e imposto podem mudar um pouco o valor.</p>
+      {trocadas.length > 0 && <p style={{ ...nota, color: COR.aviso }}>Vai substituir no plano: {trocadas.map((l) => l.nome).join(", ")}.</p>}
+    </Folha>
   );
 }
 

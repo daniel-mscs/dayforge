@@ -50,16 +50,16 @@ Rodar o gradlew com `bash`, sem `chmod`, pra não mudar o modo do arquivo no git
 
 | (pendente) | Login com Google (`src/lib/loginGoogle.js`): site via `signInWithOAuth`, app via `@capgo/capacitor-social-login` 8.x + `signInWithIdToken` com nonce. Botão só com `VITE_GOOGLE_WEB_CLIENT_ID`. Passo a passo em `PLAYSTORE.md`. E-mail de contato suporte@nukze.com.br |
 
-| (pendente) | Finanças refeita, na branch `claude/amazing-cray-vouah3`: abas Início, Extrato, Cartão, Pessoas, Investir e Planejar. Regras puras em `src/lib/financas.js`, dados em `src/financas/useFinancas.js`, telas em `src/financas/`; `SmartPocket.jsx` é só a casca |
+| 26/12 (sem PR) | Finanças refeita, direto na main: abas Início, Extrato, Cartão, Pessoas, Investir e Planejar. Regras puras em `src/lib/financas.js`, dados em `src/financas/useFinancas.js`, telas em `src/financas/`; `SmartPocket.jsx` é só a casca |
 
 ### Finanças: o que não é óbvio
 - "De quem é" a compra: colunas de `supabase/financas_pessoas.sql` se existirem; senão, uma etiqueta no fim do nome (`⟦Mãe|valor|recebido|data⟧`). A leitura aceita as duas e o SQL converte as etiquetas.
 - Pagamento de fatura é reconhecido pelo nome (`pagamentoDeFatura`), pra não contar as compras e a fatura duas vezes.
 - `Reembolso · Fulano` é entrada que soma no saldo, mas não na renda.
-- Plano do ano (Planejar › O ano inteiro): contas em `src/lib/planoAno.js`, guardado em `financeiro_config.regra.planos` e no aparelho. Sem o SQL fica só no aparelho e sobe sozinho depois. É projeção: não cria lançamento.
+- Plano do ano (Planejar › O ano inteiro): contas em `src/lib/planoAno.js`, guardado em `financeiro_config.regra.planos` e no aparelho. Sem o SQL fica só no aparelho e sobe sozinho depois. É projeção: não cria lançamento. Férias e 13º (`calcularCLT`) são estimativa sobre o líquido, sem tabela de INSS/IR.
 - Recorrentes só entram no mês atual e no próximo, nunca em mês passado.
 
-Último APK: **DayForge v15** (debug), com tudo acima.
+Último APK: **DayForge v16** (debug), com tudo acima.
 
 ## Como pegar as variáveis do Supabase pro build
 A anon key é pública (vai no JS do site). Se não tiver, dá pra ler do site publicado `dayforge-web.vercel.app` (host liberado no ambiente "dayforge") e guardar num arquivo FORA do repo. O Android SDK não vem no container: baixar de `dl.google.com` (cmdline-tools + `platforms;android-36` + `build-tools;36.0.0`) em `/root/android-sdk` e criar `android/local.properties` com `sdk.dir`.
