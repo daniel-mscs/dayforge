@@ -64,7 +64,7 @@ Rodar o gradlew com `bash`, sem `chmod`, pra não mudar o modo do arquivo no git
 - Plano do ano (Planejar › O ano inteiro): contas em `src/lib/planoAno.js`, guardado em `financeiro_config.regra.planos` e no aparelho. Sem o SQL fica só no aparelho e sobe sozinho depois. É projeção: não cria lançamento. Férias e 13º (`calcularCLT`) são estimativa sobre o líquido, sem tabela de INSS/IR.
 - Recorrentes só entram no mês atual e no próximo, nunca em mês passado.
 
-Último APK: **DayForge v16** (debug), com tudo acima.
+Último APK: **DayForge v17** (debug), com tudo acima.
 
 ## Como pegar as variáveis do Supabase pro build
 A anon key é pública (vai no JS do site). Se não tiver, dá pra ler do site publicado `dayforge-web.vercel.app` (host liberado no ambiente "dayforge") e guardar num arquivo FORA do repo. O Android SDK não vem no container: baixar de `dl.google.com` (cmdline-tools + `platforms;android-36` + `build-tools;36.0.0`) em `/root/android-sdk` e criar `android/local.properties` com `sdk.dir`.
