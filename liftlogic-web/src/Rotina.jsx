@@ -6,6 +6,7 @@ import { askConfirm } from "./lib/confirm";
 import { agendarNotificacoesRotina } from "./lib/notifications";
 import { ClipboardList, FileDown } from "lucide-react";
 import { gerarPdfRotina, salvarECompartilhar } from "./lib/pdfRotina";
+import { diasFaltando } from "./lib/diasRotina";
 import ImportarRotina from "./ImportarRotina";
 import {
   DndContext,
@@ -259,24 +260,18 @@ export default function Rotina({ user }) {
       return;
     }
 
-    // Garante os dias até o fim do ano
+    // Garante os dias até o fim do ano, sem buracos no meio
     const hojeStr = formatarData(new Date());
-    const fimAno = `${new Date().getFullYear()}-12-31`;
     let todos = data || [];
-    const ultimo = todos[todos.length - 1]?.data;
-    if (!ultimo || ultimo < fimAno) {
-      const cur = new Date((ultimo || hojeStr) + "T00:00:00");
-      if (ultimo) cur.setDate(cur.getDate() + 1);
-      const datas = [];
-      while (formatarData(cur) <= fimAno) {
-        datas.push(formatarData(cur));
-        cur.setDate(cur.getDate() + 1);
-      }
-      const { data: novos } = await supabase
+    const datas = diasFaltando(todos.map((d) => d.data), hojeStr);
+    if (datas.length) {
+      const { data: novos, error: erroNovos } = await supabase
         .from("rotina_dias")
         .insert(datas.map((dia) => ({ user_id: user.id, data: dia })))
         .select();
       if (!atual()) return;
+      if (erroNovos)
+        toast("Não consegui criar os dias que faltam: " + erroNovos.message, "error");
       todos = [...todos, ...(novos || [])].sort((a, b) => (a.data < b.data ? -1 : 1));
     }
 
