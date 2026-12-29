@@ -304,6 +304,7 @@ export default function NotificacoesTab({
                         ✏️
                       </button>
                       <button
+                        aria-label="Ligar ou desligar o alerta"
                         onClick={() => {
                           const novo = ativa
                             ? notifAtivas.filter((i) => i !== n.id)

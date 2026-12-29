@@ -926,6 +926,8 @@ input::-webkit-inner-spin-button {
   padding: 28px 24px;
   width: 100%;
   max-width: 420px;
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -4687,7 +4689,9 @@ input::-webkit-inner-spin-button {
 .perfil-section,
 .historico-section,
 .dashboard-section {
-  animation: fadeInUp 0.22s ease both;
+  /* backwards, não both: com both o transform fica preso no fim e toda janela
+     fixed de dentro da tela abre no lugar errado, atrás do menu */
+  animation: fadeInUp 0.22s ease backwards;
 }
 
 /* ══════════════════════════════════════

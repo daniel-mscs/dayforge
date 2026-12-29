@@ -1,4 +1,4 @@
-# Estado do DayForge (atualizado em 26/12/2026)
+# Estado do DayForge (atualizado em 29/12/2026)
 
 Arquivo pra começar uma sessão nova sem perder contexto. Leia inteiro antes de mexer.
 
@@ -70,6 +70,16 @@ Rodar o gradlew com `bash`, sem `chmod`, pra não mudar o modo do arquivo no git
 - Recorrentes só entram no mês atual e no próximo, nunca em mês passado.
 
 Último APK: **DayForge v17** (debug), com tudo acima.
+
+### Regras que saíram da revisão geral (29/12/2026)
+- Dinheiro que a pessoa recebe todo mês de alguém pode ser lançado como **entrada**. "Emprestei" é só pra cobrar: não soma no que entra. O Lançar da aba Pessoas abre em Entrada.
+- "Sobra", "Saldo anterior" etc. lançados como entrada valem como o saldo do começo daquele mês (`ehSobra`), não como renda.
+- Gasto sem dia que também está em Contas no mesmo mês é marcado `repetido` (`marcarRepetidos`): aparece no Extrato e não soma. Quem apaga é a pessoa, no plano do ano.
+- Gravação usa `src/lib/salvou.js` (Finanças tem o próprio aviso em `useFinancas`): se falhar, avisa e a tela não finge que salvou.
+- Falha de rede não é "sem dados": não abrir cadastro nem perfil vazio, porque salvar por cima apaga o que existe.
+- As janelas (`Folha` e o + rápido) têm altura fixa: não crescem nem encolhem ao trocar de item.
+- `.xxx-section` anima com `backwards`. Com `both` o transform fica preso e as janelas `fixed` abrem dentro da página.
+- Ícone do lucide é componente: desenhar com `<Icone />`, nunca `{item.icon}` (quebrava Metas › Semana e Mês).
 
 ## Como pegar as variáveis do Supabase pro build
 A anon key é pública (vai no JS do site). Se não tiver, dá pra ler do site publicado `dayforge-web.vercel.app` (host liberado no ambiente "dayforge") e guardar num arquivo FORA do repo. O Android SDK não vem no container: baixar de `dl.google.com` (cmdline-tools + `platforms;android-36` + `build-tools;36.0.0`) em `/root/android-sdk` e criar `android/local.properties` com `sdk.dir`.

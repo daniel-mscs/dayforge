@@ -294,6 +294,9 @@ function CompareRow({
   );
 }
 
+// Aceita emoji (texto) ou ícone (componente)
+const desenhaIcone = (I, cor) => (typeof I === "string" ? I : <I size={18} color={cor || "#a5b4fc"} />);
+
 function InsightRow({ icon: Icon, label, value }) {
   return (
     <div
@@ -945,7 +948,7 @@ export default function Stats({ user }) {
               ].map((item, i) => (
                 <div key={i} style={{ textAlign: "center" }}>
                   <div style={{ fontSize: 22, marginBottom: 2 }}>
-                    {item.icon}
+                    {desenhaIcone(item.icon, item.cor)}
                   </div>
                   <div
                     style={{
@@ -1565,7 +1568,7 @@ export default function Stats({ user }) {
                       }}
                     >
                       <div style={{ fontSize: 16, marginBottom: 4 }}>
-                        {item.icon}
+                        {desenhaIcone(item.icon, item.cor)}
                       </div>
                       <div
                         style={{
@@ -1909,7 +1912,7 @@ export default function Stats({ user }) {
                       )}
                       {mediaQualidadeSonoMes && (
                         <InsightRow
-                          icon="😴"
+                          icon={Moon}
                           label="Qualidade média do sono"
                           value={`${mediaQualidadeSonoMes}/5`}
                         />

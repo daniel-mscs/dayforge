@@ -608,7 +608,7 @@ export default function Planos({ user }) {
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-          <button style={iconBtn} onClick={() => setAbertoId(null)}>
+          <button style={iconBtn} aria-label="Voltar" onClick={() => setAbertoId(null)}>
             <ArrowLeft size={20} />
           </button>
           <h2
@@ -629,6 +629,7 @@ export default function Planos({ user }) {
           </button>
           <button
             style={{ ...iconBtn, color: "#ef4444" }}
+            aria-label="Apagar plano"
             onClick={apagarPlano}
           >
             <Trash2 size={16} />

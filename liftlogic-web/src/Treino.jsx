@@ -395,6 +395,7 @@ function ExercicioCard({
             <>
               <button
                 className="btn-delete-mini"
+                aria-label="Editar exercício"
                 onClick={() => onEditar(ex)}
                 style={{ color: "#818cf8", marginRight: 2 }}
               >
@@ -423,6 +424,7 @@ function ExercicioCard({
           )}
           <button
             className="btn-delete-mini"
+            aria-label="Apagar exercício"
             onClick={() => deletarExercicio(ex.id)}
           >
             ×

@@ -707,6 +707,9 @@ export default function Rotina({ user }) {
           </div>
         </div>
         <button
+          role="switch"
+          aria-checked={resumoAtivado}
+          aria-label="Resumo da semana na Home"
           onClick={() => {
             const novo = !resumoAtivado;
             setResumoAtivado(novo);
