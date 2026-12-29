@@ -281,7 +281,7 @@ function Receber({ fin, p, onFechar }) {
   const total = soma(abertos, (x) => x.aberto);
   const [valor, setValor] = useState(paraCampo(p.agora || total));
   const [data, setData] = useState(dataLocal());
-  const [somar, setSomar] = useState(true);
+  const [somar, setSomar] = useState(false); // só vira entrada se a pessoa marcar
   const v = num(valor);
   const { partes, sobra } = distribuirPagamento(abertos, v);
 

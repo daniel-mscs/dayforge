@@ -60,7 +60,7 @@ Rodar o gradlew com `bash`, sem `chmod`, pra não mudar o modo do arquivo no git
 ### Finanças: o que não é óbvio
 - "De quem é" a compra: colunas de `supabase/financas_pessoas.sql` se existirem; senão, uma etiqueta no fim do nome (`⟦Mãe|valor|recebido|data⟧`). A leitura aceita as duas e o SQL converte as etiquetas.
 - Pagamento de fatura é reconhecido pelo nome (`pagamentoDeFatura`), pra não contar as compras e a fatura duas vezes.
-- `Reembolso · Fulano` é entrada que soma no saldo, mas não na renda.
+- `Reembolso · Fulano` é entrada que soma no saldo, mas não na renda. Só entra se a pessoa marcar "Somar no meu saldo" ao dar baixa (vem desmarcado).
 - Plano do ano (Planejar › O ano inteiro): contas em `src/lib/planoAno.js`, guardado em `financeiro_config.regra.planos` e no aparelho. Sem o SQL fica só no aparelho e sobe sozinho depois. É projeção: não cria lançamento. Férias e 13º (`calcularCLT`) são estimativa sobre o líquido, sem tabela de INSS/IR.
 - Recorrentes só entram no mês atual e no próximo, nunca em mês passado.
 
