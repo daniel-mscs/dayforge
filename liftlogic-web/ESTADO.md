@@ -63,6 +63,7 @@ Rodar o gradlew com `bash`, sem `chmod`, pra não mudar o modo do arquivo no git
 - `Reembolso · Fulano` é entrada que soma no saldo, mas não na renda. Só entra se a pessoa marcar "Somar no meu saldo" ao dar baixa (vem desmarcado).
 - Plano do ano (Planejar › O ano inteiro): contas em `src/lib/planoAno.js`, guardado em `financeiro_config.regra.planos` e no aparelho. Sem o SQL fica só no aparelho e sobe sozinho depois. É projeção: não cria lançamento. Férias e 13º (`calcularCLT`) são estimativa sobre o líquido, sem tabela de INSS/IR.
 - Assinaturas são recorrentes (gasto ou cartão) da categoria Assinaturas (`src/lib/assinaturas.js`). O dia da cobrança fica em `financeiro_config.regra.dias` (id do recorrente → dia). Mudar preço ou cartão ajusta os lançamentos do mês que vem em diante.
+- Plano do ano não lê os lançamentos sozinho: "Puxar minhas contas" (`src/lib/contasNoPlano.js`) copia contas, gastos e cartão de cada mês em linhas com id `conta-...`, que são trocadas ao puxar de novo.
 - Dono da meta: nome livre em `financeiro_config.regra.donos` (id da meta → nome). A coluna `pessoa` só é lida nas metas antigas. O app é pra ser vendido: não deixar nome de pessoa fixo no código.
 - Guardar na meta lança também um investimento no mês atual, se a pessoa deixar marcado.
 - Meta com mês: o prazo fica em `financeiro_config.regra.prazos` (id da meta → idxMes). `ritmoMeta` divide o que falta do mês que vem até o anterior ao da meta.

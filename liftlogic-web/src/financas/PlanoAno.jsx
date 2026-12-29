@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Calculator, ChevronLeft, ChevronRight, Pencil, Trash2 } from "lucide-react";
+import { Calculator, ChevronLeft, ChevronRight, ListPlus, Pencil, Trash2 } from "lucide-react";
 import { toast } from "../lib/toast";
 import { askConfirm } from "../lib/confirm";
 import { useTravado } from "../lib/useTravado";
@@ -7,6 +7,7 @@ import { MESES, fmtBRL, gerarUUID, idxMes, mesCurto, num, paraCampo, r2, soma } 
 import {
   OPCOES_FERIAS, SAIDAS, SUGESTOES, TIPOS_PLANO, anoInicial, calcularCLT, calcularPlano, ehDoCLT, quando, ritmoMeta, rascunhoDoAno, realDoAno, totalLinha, valoresIguais,
 } from "../lib/planoAno";
+import { PREFIXO, contasDoAno, juntarNoPlano, repetidasNoPlano } from "../lib/contasNoPlano";
 import { Barra, Bloco, Botao, Campo, Chips, COR, Folha, Linha, Marcar, Par, Ponto, Valor, Vazio } from "./ui";
 
 const curto = (v) => Math.round(v).toLocaleString("pt-BR");
@@ -18,6 +19,7 @@ export default function PlanoAno({ fin, idxHoje }) {
   const [ano, setAno] = useState(() => anoInicial(idxHoje));
   const [linha, setLinha] = useState(null);
   const [clt, setClt] = useState(false);
+  const [puxar, setPuxar] = useState(false);
   const [saldo, setSaldo] = useState(null);
   const [mesSel, setMesSel] = useState(null);
   const plano = planos[ano] || { saldo: 0, linhas: [] };
@@ -77,6 +79,9 @@ export default function PlanoAno({ fin, idxHoje }) {
             <div style={{ borderTop: "1px solid #ffffff14", marginTop: 4, paddingTop: 4 }}>
               <Par forte nome={`Na conta no fim de ${ano}`} valor={fmtBRL(c.final)} cor={c.final < 0 ? COR.ruim : undefined} />
             </div>
+            <Botao tipo="leve" style={{ width: "100%", marginTop: 10 }} onClick={() => setPuxar(true)}>
+              <ListPlus size={16} /> {plano.linhas.some((l) => l.id.startsWith(PREFIXO)) ? "Atualizar com minhas contas" : "Puxar minhas contas"}
+            </Botao>
           </>
         ) : (
           <>
@@ -84,6 +89,7 @@ export default function PlanoAno({ fin, idxHoje }) {
             <div style={{ display: "grid", gap: 8 }}>
               <Botao onClick={() => setLinha({ tipo: "entra" })}>Preencher do zero</Botao>
               <Botao tipo="leve" onClick={() => setClt(true)}><Calculator size={16} /> Calcular salário, férias e 13º</Botao>
+              <Botao tipo="leve" onClick={() => setPuxar(true)}><ListPlus size={16} /> Puxar minhas contas</Botao>
               {anterior && <Botao tipo="leve" disabled={comecando} onClick={() => comecar("anterior")}>Copiar o plano de {ano - 1}</Botao>}
               <Botao tipo="leve" disabled={comecando} onClick={() => comecar("app")}>Começar com o que já lancei</Botao>
             </div>
@@ -253,6 +259,7 @@ export default function PlanoAno({ fin, idxHoje }) {
           onApagar={() => fin.salvarPlano(ano, { ...plano, linhas: plano.linhas.filter((l) => l.id !== linha.id) })}
         />
       )}
+      {puxar && <PuxarContas fin={fin} plano={plano} ano={ano} idxHoje={idxHoje} onFechar={() => setPuxar(false)} />}
       {clt && <CalcularCLT plano={plano} ano={ano} onFechar={() => setClt(false)} onSalvar={(p) => fin.salvarPlano(ano, p)} />}
       {saldo !== null && (
         <Folha titulo={`Quanto já tem no começo de ${ano}`} sub="Dinheiro na conta, sem os investimentos" onFechar={() => setSaldo(null)} rodape={<Botao style={{ flex: 1 }} onClick={salvarSaldo}>Salvar</Botao>}>
@@ -260,6 +267,50 @@ export default function PlanoAno({ fin, idxHoje }) {
         </Folha>
       )}
     </>
+  );
+}
+
+function PuxarContas({ fin, plano, ano, idxHoje, onFechar }) {
+  const { linhas, repetidos } = useMemo(() => contasDoAno(fin.d, ano, idxHoje, fin.regra), [fin.d, fin.regra, ano, idxHoje]);
+  const [fora, setFora] = useState([]); // ids que não vão
+  const [mudou, setMudou] = useState({}); // id da linha à mão → tirar ou não
+  const novas = linhas.filter((l) => !fora.includes(l.id));
+  const manuais = repetidasNoPlano(plano, novas).map((x) => ({ ...x, tirar: mudou[x.linha.id] ?? !!x.igual }));
+  const total = soma(novas, totalLinha);
+  const [salvar, salvando] = useTravado(async () => {
+    const tirar = manuais.filter((x) => x.tirar).map((x) => x.linha.id);
+    if (!(await fin.salvarPlano(ano, juntarNoPlano(plano, novas, tirar)))) return;
+    toast("Suas contas estão no plano.", "success");
+    onFechar();
+  });
+  const nota = { margin: "10px 0 0", fontSize: 12, color: COR.sub, lineHeight: 1.5 };
+  const texto = (l) => {
+    const q = quando(l);
+    return q.varia ? `${q.texto}, o valor muda` : `${q.texto} · ${fmtBRL(q.porMes)}`;
+  };
+  return (
+    <Folha titulo="Puxar minhas contas" sub={`O que já está lançado em ${ano}`} onFechar={onFechar} rodape={<Botao style={{ flex: 1 }} disabled={salvando || !novas.length} onClick={salvar}>Colocar no plano · {fmtBRL(total)} no ano</Botao>}>
+      {!linhas.length && <Vazio>Não achei contas nem gastos lançados em {ano}. Lance em Planejar › O mês e volte aqui.</Vazio>}
+      {linhas.map((l) => (
+        <div key={l.id} style={{ borderTop: "1px solid #ffffff0a", padding: "6px 0" }}>
+          <Marcar checked={!fora.includes(l.id)} onChange={(on) => setFora(on ? fora.filter((x) => x !== l.id) : [...fora, l.id])}>
+            <b style={{ color: COR.txt }}>{l.nome}</b> · {fmtBRL(totalLinha(l))} no ano
+            <span style={{ display: "block", fontSize: 12, color: COR.sub }}>{texto(l)}</span>
+          </Marcar>
+        </div>
+      ))}
+      {manuais.length > 0 && linhas.length > 0 && (
+        <Campo nome="Tirar do plano, pra não contar duas vezes">
+          {manuais.map(({ linha, igual, tirar }) => (
+            <Marcar key={linha.id} checked={tirar} onChange={(on) => setMudou({ ...mudou, [linha.id]: on })}>
+              {linha.nome} · {texto(linha)}{igual && <span style={{ color: COR.aviso }}> (parece {igual.nome})</span>}
+            </Marcar>
+          ))}
+        </Campo>
+      )}
+      {repetidos.length > 0 && <p style={nota}>{repetidos.join(", ")} não {repetidos.length > 1 ? "têm" : "tem"} nada lançado, então repeti o que vem todo mês.</p>}
+      {linhas.length > 0 && <p style={nota}>É uma cópia de agora. Se mudar uma conta, toque em "Atualizar com minhas contas".</p>}
+    </Folha>
   );
 }
 
