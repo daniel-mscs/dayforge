@@ -156,7 +156,7 @@ export function Marcar({ checked, onChange, children }) {
 }
 
 // Escolher de quem é: eu, alguém já usado ou um nome novo
-export function QuemE({ valor, onChange, pessoas, semEu }) {
+export function QuemE({ valor, onChange, pessoas, semEu, eu = "Meu", exemplo = "Nome (ex: Mãe)" }) {
   const conhecida = pessoas.find((p) => chavePessoa(p) === chavePessoa(valor));
   const [novo, setNovo] = React.useState(semEu ? pessoas.length === 0 : !!valor && !conhecida);
   return (
@@ -168,14 +168,14 @@ export function QuemE({ valor, onChange, pessoas, semEu }) {
           onChange(v === "__eu" || v === "__novo" ? "" : v);
         }}
         opcoes={[
-          ...(semEu ? [] : [{ id: "__eu", nome: "Meu" }]),
+          ...(semEu ? [] : [{ id: "__eu", nome: eu }]),
           ...pessoas.map((p) => ({ id: p, nome: p })),
           { id: "__novo", nome: "+ Outra pessoa" },
         ]}
       />
       {novo && (
         <input
-          placeholder="Nome (ex: Mãe)"
+          placeholder={exemplo}
           value={valor}
           onChange={(e) => onChange(e.target.value)}
           onBlur={(e) => onChange(limparPessoa(e.target.value))}

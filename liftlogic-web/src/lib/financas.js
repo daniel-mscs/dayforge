@@ -376,6 +376,14 @@ export function calcularMes(d, i, regra = REGRA_PADRAO) {
 // ── Quem me deve ─────────────────────────────────────────────────────
 export const chavePessoa = (p) => semAcento(limparPessoa(p));
 
+// De quem é a meta. O nome fica em regra.donos (id da meta → nome); a coluna
+// "pessoa" só é lida, por causa das metas antigas. Vazio = da própria pessoa.
+export function donoDaMeta(meta, donos) {
+  if (donos?.[meta.id]) return donos[meta.id];
+  const p = limparPessoa(meta.pessoa);
+  return !p || p === "eu" ? "" : p[0].toUpperCase() + p.slice(1);
+}
+
 export function itensDePessoas(d, idxHoje, hojeStr) {
   return [
     ...d.cartao.filter((c) => c.pessoa && c.parte > 0).map((c) => {

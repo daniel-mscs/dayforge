@@ -4,7 +4,7 @@ import { toast } from "../lib/toast";
 import { askConfirm } from "../lib/confirm";
 import { useTravado } from "../lib/useTravado";
 import {
-  CATEGORIAS, CORES_CATEGORIA, GRUPOS, INVEST_TIPOS, REGRAS_PRONTAS, contaPaga, dataBR, dataLocal, deIdx, fmtBRL, grupoDaCategoria,
+  CATEGORIAS, CORES_CATEGORIA, GRUPOS, INVEST_TIPOS, REGRAS_PRONTAS, chavePessoa, contaPaga, dataBR, dataLocal, deIdx, donoDaMeta, fmtBRL, grupoDaCategoria,
   idxMes, limparPessoa, mesCurto, nomeMes, num, paraCampo, r2, soma,
 } from "../lib/financas";
 import { metaNoPlano, ritmoMeta } from "../lib/planoAno";
@@ -19,6 +19,10 @@ export default function Planejar({ fin, m, i, idxHoje, pessoas, lancar, editar, 
   const [guardar, setGuardar] = useState(null);
   const [clonar, setClonar] = useState(false);
   const ritmoNovo = meta && ritmoMeta({ valor_meta: num(meta.valor), valor_atual: d.metas.find((x) => x.id === meta.id)?.valor_atual }, meta.prazo, idxHoje);
+  // Quem já apareceu nas dívidas, no cartão ou em outra meta
+  const nomesMeta = [...pessoas, ...d.metas.map((x) => donoDaMeta(x, fin.regra.donos))].filter(
+    (n, k, l) => n && l.findIndex((q) => chavePessoa(q) === chavePessoa(n)) === k,
+  );
   const opcoesPrazo = Array.from({ length: 60 }, (_, k) => idxHoje + 1 + k);
   if (meta?.prazo && !opcoesPrazo.includes(meta.prazo)) opcoesPrazo.unshift(meta.prazo);
   const pagas = m.contas.filter(contaPaga);
@@ -39,11 +43,12 @@ export default function Planejar({ fin, m, i, idxHoje, pessoas, lancar, editar, 
   });
   const [salvarMeta] = useTravado(async () => {
     if (!meta.nome.trim() || num(meta.valor) <= 0) return toast("Preencha nome e valor da meta!", "error");
-    const campos = { nome: meta.nome.trim(), valor_meta: num(meta.valor), pessoa: meta.pessoa };
+    const campos = { nome: meta.nome.trim(), valor_meta: num(meta.valor), pessoa: "eu" };
     const ok = await (meta.id ? fin.atualizar("metas", meta.id, campos) : fin.inserir("metas", [campos]));
     if (!ok) return;
-    if (await fin.salvarPrazo(meta.id || ok[0].id, meta.prazo)) return setMeta(null);
-    setMeta({ ...meta, id: meta.id || ok[0].id }); // a meta entrou, só o mês falhou
+    const id = meta.id || ok[0].id;
+    if ((await fin.salvarDono(id, limparPessoa(meta.dono))) && (await fin.salvarPrazo(id, meta.prazo))) return setMeta(null);
+    setMeta({ ...meta, id }); // a meta entrou, só o mês ou o nome falhou
   });
   const [porNoPlano, pondo] = useTravado(async (x, ritmo) => {
     const anos = [...new Set([deIdx(ritmo.de).ano, deIdx(ritmo.ate).ano])];
@@ -51,15 +56,17 @@ export default function Planejar({ fin, m, i, idxHoje, pessoas, lancar, editar, 
       if (!(await fin.salvarPlano(ano, (p) => metaNoPlano(p, x, ritmo, ano)))) return;
     toast(`${fmtBRL(ritmo.porMes)} por mês no plano do ano.`, "success");
   });
-  const [salvarGuardado] = useTravado(async () => {
+  const [salvarGuardado, guardando] = useTravado(async () => {
     const v = num(guardar.valor) * (guardar.tirar ? -1 : 1);
     if (!v) return toast("Informe o valor!", "error");
     const novo = r2(Number(guardar.meta.valor_atual || 0) + v);
     if (novo < 0) return toast("Não dá pra tirar mais do que tem.", "error");
-    if (await fin.atualizar("metas", guardar.meta.id, { valor_atual: novo })) {
-      toast(v > 0 ? "Guardado! 🎯" : "Atualizado.", "success");
-      setGuardar(null);
-    }
+    if (!(await fin.atualizar("metas", guardar.meta.id, { valor_atual: novo }))) return;
+    const lancar = v > 0 && guardar.investir;
+    const ok = !lancar || (await fin.inserir("investimentos", [{ ...deIdx(idxHoje), tipo: guardar.tipo, valor: v }]));
+    if (ok) toast(v < 0 ? "Atualizado." : lancar ? `Guardado e lançado em ${nomeMes(idxHoje)}! 🎯` : "Guardado! 🎯", "success");
+    else toast("Guardei na meta, mas o investimento não foi lançado. Lance em Investi.", "error");
+    setGuardar(null);
   });
 
   return (
@@ -148,19 +155,20 @@ export default function Planejar({ fin, m, i, idxHoje, pessoas, lancar, editar, 
         ))}
       </Bloco>
 
-      <Bloco titulo="Metas" acao={<Botao pequeno tipo="leve" onClick={() => setMeta({ nome: "", valor: "", pessoa: "eu", prazo: null })}>+ Meta</Botao>}>
+      <Bloco titulo="Metas" acao={<Botao pequeno tipo="leve" onClick={() => setMeta({ nome: "", valor: "", dono: "", prazo: null })}>+ Meta</Botao>}>
         {d.metas.length === 0 && <Vazio>Reserva de emergência, moto, viagem. As metas não zeram na virada do mês.</Vazio>}
         {d.metas.map((x) => {
           const prazo = fin.regra.prazos?.[x.id];
+          const dono = donoDaMeta(x, fin.regra.donos);
           const ritmo = ritmoMeta(x, prazo, idxHoje);
           const pc = Number(x.valor_meta) > 0 ? Math.round((Number(x.valor_atual || 0) / Number(x.valor_meta)) * 100) : 0;
           return (
             <div key={x.id} style={{ borderTop: "1px solid #ffffff0a", padding: "11px 0" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                <button type="button" onClick={() => setMeta({ id: x.id, nome: x.nome, valor: paraCampo(x.valor_meta), pessoa: x.pessoa || "eu", prazo: prazo || null })} style={{ background: "none", border: "none", padding: 0, color: COR.txt, fontSize: 14, fontWeight: 600, textAlign: "left", cursor: "pointer", display: "flex", gap: 8, alignItems: "center", minHeight: 36 }}>
-                  <Target size={15} color="#34d399" /> {x.nome}{x.pessoa === "jose" && " (José)"}
+                <button type="button" onClick={() => setMeta({ id: x.id, nome: x.nome, valor: paraCampo(x.valor_meta), dono, prazo: prazo || null })} style={{ background: "none", border: "none", padding: 0, color: COR.txt, fontSize: 14, fontWeight: 600, textAlign: "left", cursor: "pointer", display: "flex", gap: 8, alignItems: "center", minHeight: 36 }}>
+                  <Target size={15} color="#34d399" /> {x.nome}{dono && ` (${dono})`}
                 </button>
-                <Botao pequeno tipo="leve" cor="#10b981" onClick={() => setGuardar({ meta: x, valor: "", tirar: false })}>Guardar</Botao>
+                <Botao pequeno tipo="leve" cor="#10b981" onClick={() => setGuardar({ meta: x, valor: "", tirar: false, investir: true, tipo: INVEST_TIPOS[0] })}>Guardar</Botao>
               </div>
               <div style={{ margin: "6px 0" }}><Barra altura={8} total={100} partes={[{ v: Math.min(100, pc), cor: "#0d9f6e", nome: x.nome }]} /></div>
               <div style={{ fontSize: 12, color: COR.sub }}>{fmtBRL(x.valor_atual)} de {fmtBRL(x.valor_meta)} · {pc}%{prazo ? ` · pra ${nomeMes(prazo)}` : ""}</div>
@@ -224,13 +232,25 @@ export default function Planejar({ fin, m, i, idxHoje, pessoas, lancar, editar, 
               {opcoesPrazo.map((k) => <option key={k} value={k}>{nomeMes(k)}</option>)}
             </select>
           </Campo>
-          <Campo nome="De quem"><Chips opcoes={[{ id: "eu", nome: "Minha" }, { id: "jose", nome: "Do José" }]} valor={meta.pessoa} onChange={(p) => setMeta({ ...meta, pessoa: p })} /></Campo>
+          <Campo nome="Pra quem"><QuemE key={meta.id || "nova"} valor={meta.dono} onChange={(dono) => setMeta((q) => ({ ...q, dono }))} pessoas={nomesMeta} eu="Pra mim" exemplo="Ex: nome do filho" /></Campo>
         </Folha>
       )}
       {guardar && (
-        <Folha titulo={guardar.meta.nome} sub={`Tem ${fmtBRL(guardar.meta.valor_atual)}`} onFechar={() => setGuardar(null)} rodape={<Botao style={{ flex: 1 }} onClick={salvarGuardado}>Confirmar</Botao>}>
+        <Folha titulo={guardar.meta.nome} sub={`Tem ${fmtBRL(guardar.meta.valor_atual)}`} onFechar={() => setGuardar(null)} rodape={<Botao style={{ flex: 1 }} disabled={guardando} onClick={salvarGuardado}>Confirmar</Botao>}>
           <Chips opcoes={[{ id: false, nome: "Guardar" }, { id: true, nome: "Tirar" }]} valor={guardar.tirar} onChange={(t) => setGuardar({ ...guardar, tirar: t })} style={{ marginBottom: 12 }} />
           <Valor grande autoFocus value={guardar.valor} onChange={(v) => setGuardar({ ...guardar, valor: v })} onEnter={salvarGuardado} />
+          {!guardar.tirar && (
+            <>
+              <Marcar checked={guardar.investir} onChange={(investir) => setGuardar({ ...guardar, investir })}>
+                Lançar também como investimento em {nomeMes(idxHoje)}
+              </Marcar>
+              {guardar.investir ? (
+                <Campo nome="Onde"><Chips opcoes={INVEST_TIPOS.map((t) => ({ id: t, nome: t }))} valor={guardar.tipo} onChange={(tipo) => setGuardar({ ...guardar, tipo })} /></Campo>
+              ) : (
+                <p style={{ margin: "6px 0 0", fontSize: 12, color: COR.sub, lineHeight: 1.45 }}>Deixe desligado se você já lançou esse valor em Investi.</p>
+              )}
+            </>
+          )}
         </Folha>
       )}
       {recorrente && <NovoRecorrente fin={fin} pessoas={pessoas} onFechar={() => setRecorrente(false)} />}

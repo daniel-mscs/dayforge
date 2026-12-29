@@ -3,9 +3,9 @@ import { Calculator, ChevronLeft, ChevronRight, Pencil, Trash2 } from "lucide-re
 import { toast } from "../lib/toast";
 import { askConfirm } from "../lib/confirm";
 import { useTravado } from "../lib/useTravado";
-import { MESES, fmtBRL, gerarUUID, num, paraCampo, r2, soma } from "../lib/financas";
+import { MESES, fmtBRL, gerarUUID, idxMes, mesCurto, num, paraCampo, r2, soma } from "../lib/financas";
 import {
-  OPCOES_FERIAS, SAIDAS, SUGESTOES, TIPOS_PLANO, anoInicial, calcularCLT, calcularPlano, ehDoCLT, quando, rascunhoDoAno, realDoAno, totalLinha, valoresIguais,
+  OPCOES_FERIAS, SAIDAS, SUGESTOES, TIPOS_PLANO, anoInicial, calcularCLT, calcularPlano, ehDoCLT, quando, ritmoMeta, rascunhoDoAno, realDoAno, totalLinha, valoresIguais,
 } from "../lib/planoAno";
 import { Barra, Bloco, Botao, Campo, Chips, COR, Folha, Linha, Marcar, Par, Ponto, Valor, Vazio } from "./ui";
 
@@ -249,7 +249,7 @@ export default function PlanoAno({ fin, idxHoje }) {
 
       {linha && (
         <EditarLinha
-          linha={linha} ano={ano} onFechar={() => setLinha(null)} onSalvar={guardarLinha}
+          linha={linha} ano={ano} idxHoje={idxHoje} onFechar={() => setLinha(null)} onSalvar={guardarLinha}
           onApagar={() => fin.salvarPlano(ano, { ...plano, linhas: plano.linhas.filter((l) => l.id !== linha.id) })}
         />
       )}
@@ -355,7 +355,7 @@ function PlanejadoReal({ c, real }) {
   );
 }
 
-function EditarLinha({ linha, ano, onFechar, onSalvar, onApagar }) {
+function EditarLinha({ linha, ano, idxHoje, onFechar, onSalvar, onApagar }) {
   const editando = !!linha.id;
   const inicial = editando ? quando(linha) : null;
   const [f, setF] = useState(() => ({
@@ -369,6 +369,11 @@ function EditarLinha({ linha, ano, onFechar, onSalvar, onApagar }) {
   const set = (x) => setF((p) => ({ ...p, ...x }));
   const valores = f.varia ? f.porMes.map((v) => r2(num(v))) : valoresIguais(num(f.valor), f.meses);
   const total = soma(valores, (v) => v);
+  // Gasto grande num mês só: mostra quanto juntar por mês até lá
+  const gastoUnico = !f.varia && f.meses.length === 1 && total > 0 && SAIDAS.slice(0, 2).includes(f.tipo);
+  const ritmo = gastoUnico ? ritmoMeta({ valor_meta: total }, idxMes(ano, f.meses[0]), idxHoje) : null;
+  const juntar = ritmo?.meses > 1 ? ritmo : null;
+  const cabeNoAno = juntar && juntar.de >= idxMes(ano, 0);
   const [salvar, salvando] = useTravado(async () => {
     if (!f.nome.trim()) return toast("Dê um nome!", "error");
     if (total <= 0) return toast(f.meses.length || f.varia ? "Informe o valor!" : "Escolha pelo menos um mês!", "error");
@@ -416,6 +421,17 @@ function EditarLinha({ linha, ano, onFechar, onSalvar, onApagar }) {
             </div>
           </Campo>
         </>
+      )}
+      {juntar && (
+        <div style={{ marginTop: 14, padding: "12px 14px", borderRadius: 12, background: COR.campo, fontSize: 13, color: COR.txt2, lineHeight: 1.5 }}>
+          Pra ter {fmtBRL(total)} em {MESES[f.meses[0]]}, junte <b style={{ color: "#34d399" }}>{fmtBRL(juntar.porMes)} por mês</b>, de {mesCurto(juntar.de)} a {mesCurto(juntar.ate)}.
+          {cabeNoAno && (
+            <Botao pequeno tipo="leve" style={{ width: "100%", marginTop: 10 }}
+              onClick={() => set({ tipo: "futuro", valor: paraCampo(juntar.porMes), meses: TODOS.filter((m) => idxMes(ano, m) >= juntar.de && idxMes(ano, m) <= juntar.ate) })}>
+              Trocar por {fmtBRL(juntar.porMes)} por mês
+            </Botao>
+          )}
+        </div>
       )}
       <Marcar
         checked={f.varia}

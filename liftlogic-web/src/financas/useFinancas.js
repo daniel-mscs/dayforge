@@ -253,8 +253,14 @@ export function useFinancas(user) {
     setConfig((c) => ({ ...c, meta_investimento_mensal: v }));
     return true;
   };
+  // A mais nova, pra dois salvamentos seguidos não se apagarem
+  const regraRef = useRef(regra);
+  useEffect(() => {
+    regraRef.current = regra;
+  }, [regra]);
   const salvarRegra = async (nova) => {
     if (colunas && !(await gravarConfig({ regra: { ...nova, planos } }))) return false;
+    regraRef.current = nova;
     setRegra(nova);
     gravarLocal(chaveRegra, nova);
     return true;
@@ -273,14 +279,16 @@ export function useFinancas(user) {
     return true;
   };
 
-  // Guardados junto da regra na conta: mês de cada meta (`prazos`) e dia de
+  // Guardados junto da regra na conta: mês e dono de cada meta (`prazos`, `donos`) e dia de
   // cobrança de cada assinatura (`dias`), pelo id
   const salvarNaRegra = async (grupo, id, valor) => {
-    if ((regra[grupo]?.[id] || null) === (valor || null)) return true;
-    const { [id]: _antigo, ...resto } = regra[grupo] || {};
-    return salvarRegra({ ...regra, [grupo]: valor ? { ...resto, [id]: valor } : resto });
+    const atual = regraRef.current;
+    if ((atual[grupo]?.[id] || null) === (valor || null)) return true;
+    const { [id]: _antigo, ...resto } = atual[grupo] || {};
+    return salvarRegra({ ...atual, [grupo]: valor ? { ...resto, [id]: valor } : resto });
   };
   const salvarPrazo = (id, prazo) => salvarNaRegra("prazos", id, prazo);
+  const salvarDono = (id, nome) => salvarNaRegra("donos", id, nome);
   const salvarDia = (id, dia) => salvarNaRegra("dias", id, dia);
   // Pra não sugerir de novo uma assinatura que a pessoa cancelou
   const marcarCancelada = (nome) => salvarNaRegra("canceladas", chavePessoa(nome), true);
@@ -354,7 +362,7 @@ export function useFinancas(user) {
   return {
     d, config, regra, planos, estado, atualizado, colunas, carregar,
     inserir, atualizar, atualizarCompra, atualizarCompras, apagar,
-    salvarLimite, salvarSaldo, salvarMetaInvest, salvarRegra, salvarPlano, salvarPrazo, salvarDia, marcarCancelada,
+    salvarLimite, salvarSaldo, salvarMetaInvest, salvarRegra, salvarPlano, salvarPrazo, salvarDono, salvarDia, marcarCancelada,
     somarReembolso, acharReembolso, tirarReembolso, aplicarRecorrentes, pularRecorrente,
   };
 }
