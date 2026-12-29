@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from "react";
-import { Calculator, ChevronLeft, ChevronRight, ListPlus, Pencil, Trash2 } from "lucide-react";
+import { Calculator, ChevronLeft, ChevronRight, Pencil, Trash2 } from "lucide-react";
 import { toast } from "../lib/toast";
 import { askConfirm } from "../lib/confirm";
 import { useTravado } from "../lib/useTravado";
@@ -7,7 +7,7 @@ import { MESES, fmtBRL, gerarUUID, idxMes, mesCurto, num, paraCampo, r2, soma } 
 import {
   OPCOES_FERIAS, SAIDAS, SUGESTOES, TIPOS_PLANO, anoInicial, calcularCLT, calcularPlano, ehDoCLT, quando, ritmoMeta, rascunhoDoAno, realDoAno, totalLinha, valoresIguais,
 } from "../lib/planoAno";
-import { PREFIXO, contasDoAno, juntarNoPlano, repetidasNoPlano } from "../lib/contasNoPlano";
+import { ehDosLancamentos, planoVivo } from "../lib/contasNoPlano";
 import { Barra, Bloco, Botao, Campo, Chips, COR, Folha, Linha, Marcar, Par, Ponto, Valor, Vazio } from "./ui";
 
 const curto = (v) => Math.round(v).toLocaleString("pt-BR");
@@ -19,14 +19,16 @@ export default function PlanoAno({ fin, idxHoje }) {
   const [ano, setAno] = useState(() => anoInicial(idxHoje));
   const [linha, setLinha] = useState(null);
   const [clt, setClt] = useState(false);
-  const [puxar, setPuxar] = useState(false);
   const [saldo, setSaldo] = useState(null);
   const [mesSel, setMesSel] = useState(null);
-  const plano = planos[ano] || { saldo: 0, linhas: [] };
-  const c = useMemo(() => calcularPlano(planos[ano]), [planos, ano]);
+  // guardado = o que a pessoa preencheu (é o que se salva). plano = com os lançamentos
+  const guardado = planos[ano] || { saldo: 0, linhas: [] };
+  const vivo = useMemo(() => planoVivo(planos[ano], d, ano, idxHoje, regra), [planos, d, ano, idxHoje, regra]);
+  const plano = vivo.plano;
+  const c = useMemo(() => calcularPlano(plano), [plano]);
   const real = useMemo(() => realDoAno(d, ano, idxHoje, regra), [d, ano, idxHoje, regra]);
-  const temPlano = plano.linhas.length > 0;
-  const anterior = planos[ano - 1]?.linhas?.length ? calcularPlano(planos[ano - 1]) : null;
+  const temPlano = guardado.linhas.length > 0;
+  const anterior = planos[ano - 1]?.linhas?.length ? calcularPlano(planoVivo(planos[ano - 1], d, ano - 1, idxHoje, regra).plano) : null;
   const anos = Object.keys(planos).filter((a) => planos[a]?.linhas?.length).map(Number).sort();
   const mudarAno = (a) => {
     setAno(a);
@@ -34,9 +36,9 @@ export default function PlanoAno({ fin, idxHoje }) {
   };
 
   const guardarLinha = async (l) => {
-    const existe = plano.linhas.some((x) => x.id === l.id);
-    const linhas = existe ? plano.linhas.map((x) => (x.id === l.id ? l : x)) : [...plano.linhas, l];
-    return fin.salvarPlano(ano, { ...plano, linhas });
+    const existe = guardado.linhas.some((x) => x.id === l.id);
+    const linhas = existe ? guardado.linhas.map((x) => (x.id === l.id ? l : x)) : [...guardado.linhas, l];
+    return fin.salvarPlano(ano, { ...guardado, linhas });
   };
   const [comecar, comecando] = useTravado(async (origem) => {
     const linhas =
@@ -44,11 +46,11 @@ export default function PlanoAno({ fin, idxHoje }) {
         ? planos[ano - 1].linhas.map((l) => ({ ...l, id: gerarUUID() }))
         : rascunhoDoAno(d, ano, idxHoje, regra, gerarUUID);
     if (!linhas.length) return toast("Ainda não tenho lançamentos pra montar o rascunho.", "error");
-    const inicial = origem === "anterior" ? anterior.final : plano.saldo;
-    if (await fin.salvarPlano(ano, { ...(origem === "anterior" ? planos[ano - 1] : plano), saldo: inicial, linhas })) toast("Pronto. Agora ajuste os valores.", "success");
+    const inicial = origem === "anterior" ? anterior.final : guardado.saldo;
+    if (await fin.salvarPlano(ano, { ...(origem === "anterior" ? planos[ano - 1] : guardado), saldo: inicial, linhas })) toast("Pronto. Agora ajuste os valores.", "success");
   });
   const salvarSaldo = async () => {
-    if (await fin.salvarPlano(ano, { ...plano, saldo: r2(num(saldo)) })) setSaldo(null);
+    if (await fin.salvarPlano(ano, { ...guardado, saldo: r2(num(saldo)) })) setSaldo(null);
   };
 
   const sel = mesSel ?? c.apertado.m;
@@ -79,9 +81,16 @@ export default function PlanoAno({ fin, idxHoje }) {
             <div style={{ borderTop: "1px solid #ffffff14", marginTop: 4, paddingTop: 4 }}>
               <Par forte nome={`Na conta no fim de ${ano}`} valor={fmtBRL(c.final)} cor={c.final < 0 ? COR.ruim : undefined} />
             </div>
-            <Botao tipo="leve" style={{ width: "100%", marginTop: 10 }} onClick={() => setPuxar(true)}>
-              <ListPlus size={16} /> {plano.linhas.some((l) => l.id.startsWith(PREFIXO)) ? "Atualizar com minhas contas" : "Puxar minhas contas"}
-            </Botao>
+            <div style={{ marginTop: 6 }}>
+              <Marcar checked={!guardado.soManual} onChange={(on) => fin.salvarPlano(ano, { ...guardado, soManual: !on })}>Usar o que lancei em cada mês</Marcar>
+            </div>
+            {!guardado.soManual && (
+              <p style={{ margin: "2px 0 0", fontSize: 12, color: COR.sub, lineHeight: 1.5 }}>
+                Entradas, contas, gastos e cartão entram sozinhos. O que você preencheu aqui vale no que ainda não foi lançado.
+                {vivo.repetidos.length > 0 && ` ${vivo.repetidos.length > 2 ? `De ${vivo.repetidos[0]} a ${vivo.repetidos.at(-1)}` : `Em ${vivo.repetidos.join(" e ")}`} não tem nada lançado, então repeti as contas de todo mês.`}
+                {vivo.sobras > 0 && " A sobra do mês anterior não entra como renda, porque o plano já soma ela em \"Na conta\"."}
+              </p>
+            )}
           </>
         ) : (
           <>
@@ -89,7 +98,6 @@ export default function PlanoAno({ fin, idxHoje }) {
             <div style={{ display: "grid", gap: 8 }}>
               <Botao onClick={() => setLinha({ tipo: "entra" })}>Preencher do zero</Botao>
               <Botao tipo="leve" onClick={() => setClt(true)}><Calculator size={16} /> Calcular salário, férias e 13º</Botao>
-              <Botao tipo="leve" onClick={() => setPuxar(true)}><ListPlus size={16} /> Puxar minhas contas</Botao>
               {anterior && <Botao tipo="leve" disabled={comecando} onClick={() => comecar("anterior")}>Copiar o plano de {ano - 1}</Botao>}
               <Botao tipo="leve" disabled={comecando} onClick={() => comecar("app")}>Começar com o que já lancei</Botao>
             </div>
@@ -210,10 +218,12 @@ export default function PlanoAno({ fin, idxHoje }) {
               )}
               {ls.map((l) => {
                 const q = quando(l);
+                const dela = ehDosLancamentos(l);
                 return (
                   <Linha
-                    key={l.id} nome={l.nome} valor={fmtBRL(totalLinha(l))} extra="no ano" onClick={() => setLinha(l)}
-                    detalhe={q.varia ? `${q.texto}, o valor muda` : `${q.texto} · ${fmtBRL(q.porMes)}`}
+                    key={l.id} nome={l.nome} valor={fmtBRL(totalLinha(l))} extra="no ano" onClick={() => (dela ? toast("Vem dos seus lançamentos. Pra mudar, edite no Extrato ou em Planejar › O mês.", "info") : setLinha(guardado.linhas.find((x) => x.id === l.id)))}
+                    apagado={!totalLinha(l)}
+                    detalhe={!totalLinha(l) ? `Já conta em ${vivo.cobertas[l.id] || "seus lançamentos"}` : `${q.varia ? `${q.texto}, o valor muda` : `${q.texto} · ${fmtBRL(q.porMes)}`}${dela ? " · lançado" : ""}`}
                   />
                 );
               })}
@@ -221,7 +231,7 @@ export default function PlanoAno({ fin, idxHoje }) {
           );
         })}
 
-      {temPlano && real && <PlanejadoReal c={c} real={real} />}
+      {temPlano && real && <PlanejadoReal c={calcularPlano(guardado)} real={real} />}
 
       {anos.length > 1 && (
         <Bloco titulo="Ano a ano">
@@ -229,7 +239,7 @@ export default function PlanoAno({ fin, idxHoje }) {
             <thead><tr>{["Ano", "Entra", "Gastos", "Guardar", "Sobra"].map((h, n) => <th key={h} style={{ textAlign: n ? "right" : "left", padding: "6px 0", color: COR.sub, fontWeight: 600, fontSize: 12 }}>{h}</th>)}</tr></thead>
             <tbody>
               {anos.map((a) => {
-                const p = calcularPlano(planos[a]);
+                const p = calcularPlano(planoVivo(planos[a], d, a, idxHoje, regra).plano);
                 return (
                   <tr key={a} style={{ borderTop: "1px solid #ffffff0a" }}>
                     <td><button type="button" onClick={() => mudarAno(a)} style={{ background: "none", border: "none", padding: 0, minHeight: 40, color: a === ano ? COR.txt : "#a5b4fc", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>{a}</button></td>
@@ -256,61 +266,16 @@ export default function PlanoAno({ fin, idxHoje }) {
       {linha && (
         <EditarLinha
           linha={linha} ano={ano} idxHoje={idxHoje} onFechar={() => setLinha(null)} onSalvar={guardarLinha}
-          onApagar={() => fin.salvarPlano(ano, { ...plano, linhas: plano.linhas.filter((l) => l.id !== linha.id) })}
+          onApagar={() => fin.salvarPlano(ano, { ...guardado, linhas: guardado.linhas.filter((l) => l.id !== linha.id) })}
         />
       )}
-      {puxar && <PuxarContas fin={fin} plano={plano} ano={ano} idxHoje={idxHoje} onFechar={() => setPuxar(false)} />}
-      {clt && <CalcularCLT plano={plano} ano={ano} onFechar={() => setClt(false)} onSalvar={(p) => fin.salvarPlano(ano, p)} />}
+      {clt && <CalcularCLT plano={guardado} ano={ano} onFechar={() => setClt(false)} onSalvar={(p) => fin.salvarPlano(ano, p)} />}
       {saldo !== null && (
         <Folha titulo={`Quanto já tem no começo de ${ano}`} sub="Dinheiro na conta, sem os investimentos" onFechar={() => setSaldo(null)} rodape={<Botao style={{ flex: 1 }} onClick={salvarSaldo}>Salvar</Botao>}>
           <input autoFocus aria-label="Saldo no começo do ano" inputMode="text" placeholder="0,00" value={saldo} onChange={(e) => setSaldo(e.target.value.replace(/[^\d.,-]/g, ""))} style={{ fontSize: 24, fontWeight: 800, height: 58 }} />
         </Folha>
       )}
     </>
-  );
-}
-
-function PuxarContas({ fin, plano, ano, idxHoje, onFechar }) {
-  const { linhas, repetidos } = useMemo(() => contasDoAno(fin.d, ano, idxHoje, fin.regra), [fin.d, fin.regra, ano, idxHoje]);
-  const [fora, setFora] = useState([]); // ids que não vão
-  const [mudou, setMudou] = useState({}); // id da linha à mão → tirar ou não
-  const novas = linhas.filter((l) => !fora.includes(l.id));
-  const manuais = repetidasNoPlano(plano, novas).map((x) => ({ ...x, tirar: mudou[x.linha.id] ?? !!x.igual }));
-  const total = soma(novas, totalLinha);
-  const [salvar, salvando] = useTravado(async () => {
-    const tirar = manuais.filter((x) => x.tirar).map((x) => x.linha.id);
-    if (!(await fin.salvarPlano(ano, juntarNoPlano(plano, novas, tirar)))) return;
-    toast("Suas contas estão no plano.", "success");
-    onFechar();
-  });
-  const nota = { margin: "10px 0 0", fontSize: 12, color: COR.sub, lineHeight: 1.5 };
-  const texto = (l) => {
-    const q = quando(l);
-    return q.varia ? `${q.texto}, o valor muda` : `${q.texto} · ${fmtBRL(q.porMes)}`;
-  };
-  return (
-    <Folha titulo="Puxar minhas contas" sub={`O que já está lançado em ${ano}`} onFechar={onFechar} rodape={<Botao style={{ flex: 1 }} disabled={salvando || !novas.length} onClick={salvar}>Colocar no plano · {fmtBRL(total)} no ano</Botao>}>
-      {!linhas.length && <Vazio>Não achei contas nem gastos lançados em {ano}. Lance em Planejar › O mês e volte aqui.</Vazio>}
-      {linhas.map((l) => (
-        <div key={l.id} style={{ borderTop: "1px solid #ffffff0a", padding: "6px 0" }}>
-          <Marcar checked={!fora.includes(l.id)} onChange={(on) => setFora(on ? fora.filter((x) => x !== l.id) : [...fora, l.id])}>
-            <b style={{ color: COR.txt }}>{l.nome}</b> · {fmtBRL(totalLinha(l))} no ano
-            <span style={{ display: "block", fontSize: 12, color: COR.sub }}>{texto(l)}</span>
-          </Marcar>
-        </div>
-      ))}
-      {manuais.length > 0 && linhas.length > 0 && (
-        <Campo nome="Tirar do plano, pra não contar duas vezes">
-          {manuais.map(({ linha, igual, tirar }) => (
-            <Marcar key={linha.id} checked={tirar} onChange={(on) => setMudou({ ...mudou, [linha.id]: on })}>
-              {linha.nome} · {texto(linha)}{igual && <span style={{ color: COR.aviso }}> (parece {igual.nome})</span>}
-            </Marcar>
-          ))}
-        </Campo>
-      )}
-      {repetidos.length > 0 && <p style={nota}>{repetidos.join(", ")} não {repetidos.length > 1 ? "têm" : "tem"} nada lançado, então repeti o que vem todo mês.</p>}
-      {linhas.length > 0 && <p style={nota}>É uma cópia de agora. Se mudar uma conta, toque em "Atualizar com minhas contas".</p>}
-    </Folha>
   );
 }
 

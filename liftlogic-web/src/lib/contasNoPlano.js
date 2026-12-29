@@ -1,13 +1,15 @@
-// Leva pro plano do ano o que já está lançado em cada mês: contas, gastos e
-// cartão. Funções puras. As linhas têm id "conta-...", então puxar de novo
-// troca as antigas em vez de somar.
-import { MESES, adivinharCategoria, calcularMes, chavePessoa, grupoDaCategoria, idxMes, r2, soma } from "./financas.js";
+// O plano do ano lê o que já está lançado em cada mês (entradas, contas, gastos
+// e cartão) e usa o que foi preenchido à mão no que ainda falta. Funções puras.
+// As linhas que vêm dos lançamentos têm id "conta-..." e nunca são salvas.
+import { CATEGORIAS, MESES, PREFIXO_REEMBOLSO, adivinharCategoria, calcularMes, chavePessoa, grupoDaCategoria, idxMes, r2, soma } from "./financas.js";
 
 const DOZE = Array.from({ length: 12 }, (_, m) => m);
-export const PREFIXO = "conta-";
+const PREFIXO = "conta-";
 const doCartao = (g) => ({ id: `${PREFIXO}cartao-${g}`, nome: g === "essenciais" ? "Cartão (essenciais)" : "Cartão (resto da fatura)" });
 
-export function contasDoAno(d, ano, idxHoje, regra) {
+export const ehDosLancamentos = (l) => l.id.startsWith(PREFIXO);
+
+function contasDoAno(d, ano, idxHoje, regra) {
   const mapa = new Map();
   const por = (id, nome, tipo, m, valor) => {
     const l = mapa.get(id) || { id, nome, tipo, valores: Array(12).fill(0) };
@@ -64,19 +66,85 @@ export function contasDoAno(d, ano, idxHoje, regra) {
   return { linhas, repetidos: repetiu ? repetidos.map((m) => MESES[m]) : [] };
 }
 
-// Linhas feitas à mão que parecem a mesma coisa: mesmo nome, ou mesmo valor na
-// maioria dos meses ("Moradia 800" e "Aluguel 800")
-export function repetidasNoPlano(plano, novas) {
-  return plano.linhas.filter((l) => !l.id.startsWith(PREFIXO) && (l.tipo === "essenciais" || l.tipo === "desejos")).map((l) => {
-    const com = DOZE.filter((m) => l.valores[m] > 0);
-    const igual = novas.find(
-      (n) => chavePessoa(n.nome) === chavePessoa(l.nome) || com.filter((m) => Math.abs(n.valores[m] - l.valores[m]) <= l.valores[m] * 0.02).length > com.length / 2,
-    );
-    return { linha: l, igual: igual || null };
+// "Sobra de dezembro", "Saldo anterior": o plano já leva a sobra de um mês pro
+// outro, então isso não é renda nova
+export const ehSobra = (nome) => /^(o que )?(sobr|saldo|restou|resto do mes)/.test(chavePessoa(nome));
+
+// Entradas lançadas, por nome. O que alguém devolve só conta além da parte dele
+// que já ficou fora da fatura daquele mês.
+function entradasDoAno(d, ano, regra) {
+  const mapa = new Map();
+  let sobras = 0;
+  let sobraJaneiro = 0;
+  DOZE.forEach((m) => {
+    const x = calcularMes(d, idxMes(ano, m), regra);
+    const fora = {};
+    x.cartao.forEach((c) => c.pessoa && c.parte > 0 && (fora[chavePessoa(c.pessoa)] = (fora[chavePessoa(c.pessoa)] || 0) + c.parte));
+    x.entradas.forEach((e) => {
+      let v = Number(e.valor) || 0;
+      if (ehSobra(e.nome)) {
+        sobras++;
+        if (m === 0) sobraJaneiro = r2(sobraJaneiro + v);
+        return;
+      }
+      const limpo = String(e.nome || "Entrada").replace(PREFIXO_REEMBOLSO, "").trim();
+      const palavras = chavePessoa(limpo).split(/[^a-z0-9]+/);
+      Object.keys(fora).forEach((p) => {
+        if (chavePessoa(limpo) !== p && !palavras.includes(p)) return;
+        const desconto = Math.min(v, fora[p]);
+        v = r2(v - desconto);
+        fora[p] = r2(fora[p] - desconto);
+      });
+      const id = `${PREFIXO}entra-${chavePessoa(limpo)}`;
+      const l = mapa.get(id) || { id, nome: limpo, tipo: "entra", valores: Array(12).fill(0) };
+      l.valores[m] = r2(l.valores[m] + v);
+      mapa.set(id, l);
+    });
   });
+  return { linhas: [...mapa.values()].filter((l) => l.valores.some((v) => v > 0)), sobras, sobraJaneiro };
 }
 
-export const juntarNoPlano = (plano, novas, tirar) => ({
-  ...plano,
-  linhas: [...plano.linhas.filter((l) => !l.id.startsWith(PREFIXO) && !tirar.includes(l.id)), ...novas],
-});
+const perto = (a, b) => a > 0 && Math.abs(a - b) <= b * 0.02;
+const mesmoNome = (lancado, planejado) => chavePessoa(lancado) === chavePessoa(planejado) || chavePessoa(lancado).startsWith(`${chavePessoa(planejado)} `);
+const categoriaDe = (nome) => CATEGORIAS.find((c) => chavePessoa(c) === chavePessoa(nome)) || adivinharCategoria(nome);
+const ehMedia = (l) => /\(média\)$|^Parcelas do cartão/.test(l.nome);
+
+// Junta o plano preenchido à mão com os lançamentos, sem contar duas vezes
+export function planoVivo(guardado, d, ano, idxHoje, regra) {
+  const base = guardado || { saldo: 0, linhas: [] };
+  const aMao = base.linhas.filter((l) => !ehDosLancamentos(l));
+  if (base.soManual) return { plano: { ...base, linhas: aMao }, repetidos: [], sobras: 0, cobertas: {} };
+  const { linhas: saidas, repetidos } = contasDoAno(d, ano, idxHoje, regra);
+  const { linhas: entradas, sobras, sobraJaneiro } = entradasDoAno(d, ano, regra);
+  const usadas = new Set(); // entrada lançada que já foi pra linha feita à mão
+  const cobertas = {}; // id da linha à mão → nome do que a cobre
+
+  const linhas = aMao.map((l) => {
+    if (l.tipo === "futuro") return l;
+    const valores = l.valores.map((v, m) => {
+      const passou = idxMes(ano, m) < idxHoje;
+      if (l.tipo === "entra") {
+        if (ehMedia(l)) return r2(Math.max(0, v - soma(entradas, (e) => e.valores[m])));
+        const iguais = entradas.filter((e) => e.valores[m] > 0 && !usadas.has(`${e.id}${m}`) && (mesmoNome(e.nome, l.nome) || perto(e.valores[m], v)));
+        if (!iguais.length) return v;
+        iguais.forEach((e) => usadas.add(`${e.id}${m}`));
+        return soma(iguais, (e) => e.valores[m]);
+      }
+      if (!v) return v;
+      if (ehMedia(l)) return r2(Math.max(0, v - soma(saidas.filter((s) => s.tipo === l.tipo), (s) => s.valores[m])));
+      const cat = categoriaDe(l.nome);
+      const iguais = saidas.filter((s) => s.valores[m] > 0 && (mesmoNome(s.nome, l.nome) || (cat && categoriaDe(s.nome) === cat && perto(s.valores[m], v))));
+      if (!iguais.length) return v;
+      cobertas[l.id] = iguais[0].nome;
+      return passou ? 0 : r2(Math.max(0, v - soma(iguais, (s) => s.valores[m])));
+    });
+    return { ...l, valores };
+  });
+  const soltas = entradas
+    .map((e) => ({ ...e, valores: e.valores.map((v, m) => (usadas.has(`${e.id}${m}`) ? 0 : v)) }))
+    .filter((e) => e.valores.some((v) => v > 0));
+  return {
+    plano: { ...base, saldo: Number(base.saldo) || sobraJaneiro, linhas: [...linhas, ...soltas, ...saidas] },
+    repetidos, sobras, cobertas,
+  };
+}
