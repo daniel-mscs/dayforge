@@ -2,6 +2,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { toast } from "./lib/toast";
 import { askConfirm } from "./lib/confirm";
 import { supabase } from "./lib/supabase";
+import { salvou } from "./lib/salvou";
 import { useTravado } from "./lib/useTravado";
 import { ganharXP } from "./lib/rpg";
 import {
@@ -152,7 +153,7 @@ export default function Habitos({ user, compact = false, onAjuda }) {
       ...prev,
       [hoje]: { ...prev[hoje], [habitoId]: novo },
     }));
-    await supabase.from("habitos_registro").upsert(
+    const gravou = await salvou(supabase.from("habitos_registro").upsert(
       {
         user_id: user.id,
         data: hoje,
@@ -160,7 +161,11 @@ export default function Habitos({ user, compact = false, onAjuda }) {
         concluido: novo,
       },
       { onConflict: "user_id,data,habito" },
-    );
+    ));
+    if (!gravou) {
+      setRegistros((prev) => ({ ...prev, [hoje]: { ...prev[hoje], [habitoId]: atual } }));
+      return;
+    }
     if (novo) await ganharXP(user.id, "habito_concluido");
     const novoMapa = {
       ...registros,
@@ -199,7 +204,7 @@ export default function Habitos({ user, compact = false, onAjuda }) {
   const deletarCustom = async (customId) => {
     const ok = await askConfirm("Remover este hábito?");
     if (!ok) return;
-    await supabase.from("habitos_custom").delete().eq("id", customId);
+    if (!(await salvou(supabase.from("habitos_custom").delete().eq("id", customId)))) return;
     setCustom((prev) => prev.filter((c) => c.id !== customId));
   };
 

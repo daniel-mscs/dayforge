@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { supabase } from "./lib/supabase";
+import { salvou } from "./lib/salvou";
 import { toast } from "./lib/toast";
 import { askConfirm } from "./lib/confirm";
 import { NotebookPen, Search, Trash2, Pencil, X } from "lucide-react";
@@ -251,7 +252,7 @@ export default function Notas({ user }) {
   const apagar = async (n) => {
     const ok = await askConfirm("Apagar essa nota?");
     if (!ok) return;
-    await supabase.from("notas_dia").delete().eq("id", n.id);
+    if (!(await salvou(supabase.from("notas_dia").delete().eq("id", n.id)))) return;
     setNotas((prev) => prev.filter((x) => x.id !== n.id));
   };
 

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { supabase } from "./lib/supabase";
+import { salvou } from "./lib/salvou";
 import { useTravado } from "./lib/useTravado";
 import { toast } from "./lib/toast";
 import { ganharXP } from "./lib/rpg";
@@ -158,7 +159,7 @@ export default function Cardio({ user }) {
   });
 
   const deletar = async (id) => {
-    await supabase.from("cardio_registro").delete().eq("id", id);
+    if (!(await salvou(supabase.from("cardio_registro").delete().eq("id", id)))) return;
     setRegistros((prev) => prev.filter((r) => r.id !== id));
   };
 

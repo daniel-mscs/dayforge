@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { supabase } from "./lib/supabase";
+import { salvou } from "./lib/salvou";
 import { useTravado } from "./lib/useTravado";
 import { toast } from "./lib/toast";
 import { Moon, Sun, Save, Lightbulb } from "lucide-react";
@@ -7,6 +8,7 @@ import { SkeletonSono } from "./lib/skeleton";
 import {
   BarChart,
   Bar,
+  Cell,
   XAxis,
   YAxis,
   Tooltip,
@@ -115,7 +117,7 @@ export default function Sono({ user, onAjuda }) {
   });
 
   const deletar = async (id) => {
-    await supabase.from("sono_registro").delete().eq("id", id);
+    if (!(await salvou(supabase.from("sono_registro").delete().eq("id", id)))) return;
     setRegistros((prev) => prev.filter((r) => r.id !== id));
     setConfirmDelete(null);
     toast("Registro removido!", "info");
@@ -429,7 +431,7 @@ export default function Sono({ user, onAjuda }) {
               />
               <Bar dataKey="horas" radius={[4, 4, 0, 0]}>
                 {dadosGrafico.map((d, i) => (
-                  <rect
+                  <Cell
                     key={i}
                     fill={
                       d.horas >= 7

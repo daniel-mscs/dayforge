@@ -233,6 +233,7 @@ export default function RegistroRapido({ user, onRegistrado, onFalha }) {
   return createPortal(
     <>
       <button
+        aria-label="Registro rápido"
         onClick={() => setAberto(true)}
         style={{
           position: "fixed",
@@ -276,7 +277,10 @@ export default function RegistroRapido({ user, onRegistrado, onFalha }) {
               background: "linear-gradient(155deg, #181d28, #12161e)",
               borderTopLeftRadius: 20,
               borderTopRightRadius: 20,
-              padding: "20px 18px 28px",
+              padding: "20px 18px calc(28px + env(safe-area-inset-bottom))",
+              height: "min(76dvh, 560px)",
+              overflowY: "auto",
+              overscrollBehavior: "contain",
               animation: "fadeInUp 0.2s ease",
             }}
           >
@@ -302,6 +306,7 @@ export default function RegistroRapido({ user, onRegistrado, onFalha }) {
                           : "Novo gasto"}
               </div>
               <button
+                aria-label="Fechar"
                 onClick={fechar}
                 style={{
                   background: "none",

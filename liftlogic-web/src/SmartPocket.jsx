@@ -81,13 +81,13 @@ export default function SmartPocket({ user }) {
 
   return (
     <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: 14 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, minHeight: 46 }}>
         <h2 className="title-divisao" style={{ margin: 0, fontSize: "1.2rem", display: "flex", alignItems: "center", gap: 8 }}>
           <Wallet size={20} color="#818cf8" /> Finanças
         </h2>
         <div style={{ display: noAno ? "none" : "flex", alignItems: "center", background: "#181d28", border: "1px solid #ffffff10", borderRadius: 12 }}>
           <button type="button" aria-label="Mês anterior" style={seta} onClick={() => setI(i - 1)}><ChevronLeft size={18} /></button>
-          <button type="button" title="Voltar pro mês atual" onClick={() => setI(idxHoje)} style={{ background: "none", border: "none", color: COR.txt, fontSize: 13, fontWeight: 700, minWidth: 116, minHeight: 40, cursor: "pointer" }}>
+          <button type="button" title="Voltar pro mês atual" onClick={() => setI(idxHoje)} style={{ background: "none", border: "none", color: COR.txt, fontSize: 13, fontWeight: 700, minWidth: 116, height: 44, padding: 0, lineHeight: 1.3, cursor: "pointer" }}>
             {nomeMes(i).replace("/", " ")}
             {i !== idxHoje && <span style={{ display: "block", fontSize: 11, color: "#a5b4fc", fontWeight: 600 }}>voltar pra hoje</span>}
           </button>
@@ -114,9 +114,9 @@ export default function SmartPocket({ user }) {
         })}
       </nav>
 
-      {!noAno && aba !== "assinaturas" && <Botao onClick={() => setAlvo({ tipo: { cartao: "cartao", pessoas: "divida", investir: "investimento", planejar: "conta" }[aba] || "gasto" })}>
+      <Botao onClick={() => setAlvo({ tipo: { cartao: "cartao", pessoas: "entrada", investir: "investimento", planejar: "conta" }[aba] || "gasto" })}>
         <Plus size={18} /> Lançar
-      </Botao>}
+      </Botao>
 
       {aba === "inicio" && <VisaoGeral {...comum} pessoas={pessoas} irPara={irPara} abrirRegra={() => setAjustarRegra(true)} />}
       {aba === "extrato" && <Extrato key={filtro || "tudo"} {...comum} filtroInicial={filtro} />}

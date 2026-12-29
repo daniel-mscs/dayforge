@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { supabase } from "./lib/supabase";
+import { salvou } from "./lib/salvou";
 import { useTravado } from "./lib/useTravado";
 import { toast } from "./lib/toast";
 import {
@@ -127,7 +128,7 @@ export default function Agua({ user, onAjuda }) {
   });
 
   const deletarRegistro = async (id) => {
-    await supabase.from("agua_registro").delete().eq("id", id);
+    if (!(await salvou(supabase.from("agua_registro").delete().eq("id", id)))) return;
     setRegistros((prev) => prev.filter((r) => r.id !== id));
     setHistorico((prev) => ({
       ...prev,
@@ -141,9 +142,9 @@ export default function Agua({ user, onAjuda }) {
       toast("Meta inválida!", "warning");
       return;
     }
-    await supabase
+    if (!(await salvou(supabase
       .from("agua_meta")
-      .upsert({ user_id: user.id, meta_ml: val }, { onConflict: "user_id" });
+      .upsert({ user_id: user.id, meta_ml: val }, { onConflict: "user_id" })))) return;
     setMeta(val);
     setMetaInput("");
     toast("Meta atualizada!", "success");

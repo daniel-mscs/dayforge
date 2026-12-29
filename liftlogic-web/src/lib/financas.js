@@ -248,19 +248,60 @@ export const contaPaga = (c) => c.valor_pago !== null && c.valor_pago !== undefi
 export const valorConta = (c) => Number(contaPaga(c) ? c.valor_pago : c.planejado) || 0;
 const doMes = (l, i) => l.filter((x) => idxMes(x.ano, x.mes) === i);
 
+// "Sobra", "Saldo anterior", "Sobrou de dezembro": é dinheiro que a pessoa já
+// tinha, não renda nova. Vale como o saldo com que aquele mês começou.
+export const ehSobra = (nome) =>
+  /^(o que )?(sobra|sobras|sobrou|restou|resto do mes)\b|^saldo( (anterior|inicial|passado|do mes|de (janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro))\b.*)?$/.test(chavePessoa(nome));
+
+// Marca (`repetido`) o gasto sem dia que também está em Contas no mesmo mês:
+// mesmo nome e valor, ou a fatura do mesmo cartão. Ele aparece, mas não soma.
+export function marcarRepetidos(d) {
+  const contas = new Map();
+  d.contas.forEach((c) => {
+    const k = idxMes(c.ano, c.mes);
+    contas.set(k, [...(contas.get(k) || []), c]);
+  });
+  let achou = false;
+  const usadas = new Set();
+  const gastos = d.gastos.map((g) => {
+    const doMesmoMes = !g.data && contas.get(idxMes(g.ano, g.mes));
+    if (!doMesmoMes) return g;
+    const cartao = pagamentoDeFatura(g.nome, d.cartoes)?.cartaoId;
+    const igual = doMesmoMes.find((c) => {
+      if (usadas.has(c.id)) return false;
+      if (cartao) return pagamentoDeFatura(c.nome, d.cartoes)?.cartaoId === cartao;
+      return chavePessoa(c.nome) === chavePessoa(g.nome) && [c.planejado, c.valor_pago].some((v) => Number(v) > 0 && Math.abs(v - g.valor) < 0.01);
+    });
+    if (!igual) return g;
+    usadas.add(igual.id);
+    achou = true;
+    return { ...g, repetido: true };
+  });
+  return achou ? { ...d, gastos } : d;
+}
+
 // Saldo que vem dos meses anteriores: parte do último valor que o usuário
 // travou na mão e soma tudo de lá pra cá.
 export function saldoTrazido(d, i) {
-  const travados = d.saldos
-    .filter((s) => s.manual && idxMes(s.ano, s.mes) <= i)
+  // A sobra lançada como entrada vale como saldo, a não ser que a pessoa tenha
+  // acertado o saldo daquele mesmo mês
+  const sobras = new Map();
+  d.entradas.filter((e) => ehSobra(e.nome)).forEach((e) => {
+    const k = idxMes(e.ano, e.mes);
+    sobras.set(k, { ano: e.ano, mes: e.mes, valor: r2((sobras.get(k)?.valor || 0) + Number(e.valor)) });
+  });
+  const manuais = d.saldos.filter((s) => s.manual);
+  manuais.forEach((s) => sobras.delete(idxMes(s.ano, s.mes)));
+  const travados = [...manuais, ...sobras.values()]
+    .filter((s) => idxMes(s.ano, s.mes) <= i)
     .sort((a, b) => idxMes(b.ano, b.mes) - idxMes(a.ano, a.mes));
   const anc = travados[0];
   const de = anc ? idxMes(anc.ano, anc.mes) : -Infinity;
   const entre = (l) => l.filter((x) => idxMes(x.ano, x.mes) >= de && idxMes(x.ano, x.mes) < i);
   return r2(
     (anc ? Number(anc.valor) : 0) +
-      soma(entre(d.entradas), (x) => x.valor) -
-      soma(entre(d.gastos), (x) => x.valor) -
+      soma(entre(d.entradas).filter((x) => !ehSobra(x.nome)), (x) => x.valor) -
+      soma(entre(d.gastos).filter((x) => !x.repetido), (x) => x.valor) -
       soma(entre(d.investimentos), (x) => x.valor) -
       soma(entre(d.contas), valorConta),
   );
@@ -268,7 +309,7 @@ export function saldoTrazido(d, i) {
 
 // Retrato completo de um mês
 export function calcularMes(d, i, regra = REGRA_PADRAO) {
-  const gastos = doMes(d.gastos, i);
+  const gastos = doMes(d.gastos, i).filter((g) => !g.repetido);
   const cartao = doMes(d.cartao, i);
   const entradas = doMes(d.entradas, i);
   const investimentos = doMes(d.investimentos, i);
@@ -308,7 +349,7 @@ export function calcularMes(d, i, regra = REGRA_PADRAO) {
   const pagoSemCartao = soma(pagamentos.filter((p) => !p.cartaoId), (p) => p.valor);
   const faltaFatura = r2(Math.max(0, soma(faturas, (f) => f.aberto) - pagoSemCartao));
 
-  const totalEntradas = soma(entradas, (e) => e.valor);
+  const totalEntradas = soma(entradas.filter((e) => !ehSobra(e.nome)), (e) => e.valor);
   const reembolsos = soma(entradas.filter(ehReembolso), (e) => e.valor);
   const totalInvest = soma(investimentos, (x) => x.valor);
   const pendentes = contas.filter((c) => !contaPaga(c));

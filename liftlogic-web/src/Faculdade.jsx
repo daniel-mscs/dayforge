@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { supabase } from "./lib/supabase";
+import { salvou } from "./lib/salvou";
 import { useTravado } from "./lib/useTravado";
 import { toast } from "./lib/toast";
 import { askConfirm } from "./lib/confirm";
@@ -111,10 +112,10 @@ export function FaculdadeHomeCard({ user, onAbrir, desativado }) {
 
   const marcar = async (e, t) => {
     e.stopPropagation();
-    await supabase
+    if (!(await salvou(supabase
       .from("faculdade_tarefas")
       .update({ feito: true })
-      .eq("id", t.id);
+      .eq("id", t.id)))) return;
     setItens((prev) => prev.filter((x) => x.id !== t.id));
     toast("Boa! Entregue ✅", "success");
   };
@@ -245,20 +246,19 @@ export default function Faculdade({ user }) {
   });
 
   const alternar = async (t) => {
-    const novo = !t.feito;
-    setItens((prev) =>
-      prev.map((x) => (x.id === t.id ? { ...x, feito: novo } : x)),
+    const marcar = (feito) =>
+      setItens((prev) => prev.map((x) => (x.id === t.id ? { ...x, feito } : x)));
+    marcar(!t.feito);
+    const gravou = await salvou(
+      supabase.from("faculdade_tarefas").update({ feito: !t.feito }).eq("id", t.id),
     );
-    await supabase
-      .from("faculdade_tarefas")
-      .update({ feito: novo })
-      .eq("id", t.id);
+    if (!gravou) marcar(t.feito);
   };
 
   const apagar = async (t) => {
     const ok = await askConfirm(`Apagar "${t.titulo}"?`);
     if (!ok) return;
-    await supabase.from("faculdade_tarefas").delete().eq("id", t.id);
+    if (!(await salvou(supabase.from("faculdade_tarefas").delete().eq("id", t.id)))) return;
     setItens((prev) => prev.filter((x) => x.id !== t.id));
   };
 

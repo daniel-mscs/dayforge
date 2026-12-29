@@ -2,6 +2,7 @@ import PersonagemRPG from "./PersonagemRPG";
 import React, { useState, useEffect, useCallback } from "react";
 import { toast } from "./lib/toast";
 import { supabase } from "./lib/supabase";
+import { salvou } from "./lib/salvou";
 import {
   Swords,
   ListChecks,
@@ -253,13 +254,13 @@ export default function RPG({ user, xpExterno }) {
   }, [buscarTudo]);
 
   const salvarPersonagem = async () => {
-    await supabase
+    if (!(await salvou(supabase
       .from("rpg_perfil")
       .update({
         avatar_cor: corSel,
         itens_equipados: itensSel,
       })
-      .eq("user_id", user.id);
+      .eq("user_id", user.id)))) return;
     setRpg((prev) => ({
       ...prev,
       avatar_cor: corSel,
@@ -626,6 +627,8 @@ export default function RPG({ user, xpExterno }) {
               {CORES_SISTEMA.map((c) => (
                 <button
                   key={c}
+                  aria-label={`Cor ${c}`}
+                  aria-pressed={corSel === c}
                   onClick={() => setCorSel(c)}
                   style={{
                     width: 32,

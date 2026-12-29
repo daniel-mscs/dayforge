@@ -205,6 +205,12 @@ export default function Lancar({ fin, i, alvo, pessoas, onFechar }) {
       {tipo === "divida" && (
         <Campo nome="Quem está te devendo?">
           <QuemE semEu valor={f.pessoa} onChange={(p) => set({ pessoa: p })} pessoas={pessoas} />
+          {!item && (
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginTop: 10, fontSize: 12, color: COR.sub, lineHeight: 1.45 }}>
+              <span>Fica em Pessoas pra cobrar e não soma no que entra no mês.</span>
+              <Botao pequeno tipo="leve" cor="#10b981" onClick={() => { setTipo("entrada"); set({ nome: f.nome.trim() || pessoa }); }}>É entrada do mês</Botao>
+            </div>
+          )}
         </Campo>
       )}
 

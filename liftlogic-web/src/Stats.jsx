@@ -381,7 +381,7 @@ export default function Stats({ user }) {
         .from("treinos_finalizados")
         .select("*")
         .eq("user_id", user.id)
-        .gte("created_at", inicio)
+        .gte("created_at", new Date(inicio + "T00:00:00").toISOString())
         .order("created_at", { ascending: true }),
       supabase
         .from("agua_registro")
@@ -440,6 +440,7 @@ export default function Stats({ user }) {
     setRpg(rpgData || null);
     setPerfil(perfilData || null);
     setSono(sonoData || []);
+    setCarregando(false); // a comparação com a semana anterior chega depois
 
     const [
       { data: treinosPrev },
@@ -453,7 +454,7 @@ export default function Stats({ user }) {
         .from("treinos_finalizados")
         .select("*")
         .eq("user_id", user.id)
-        .gte("created_at", inicioPrev)
+        .gte("created_at", new Date(inicioPrev + "T00:00:00").toISOString())
         .lte("created_at", new Date(fimPrev + "T23:59:59").toISOString()),
       supabase
         .from("agua_registro")
@@ -538,7 +539,7 @@ export default function Stats({ user }) {
           .from("treinos_finalizados")
           .select("*")
           .eq("user_id", user.id)
-          .gte("created_at", inicioMes)
+          .gte("created_at", new Date(inicioMes + "T00:00:00").toISOString())
           .lte("created_at", new Date(fimMesStr + "T23:59:59").toISOString()),
         supabase
           .from("agua_registro")

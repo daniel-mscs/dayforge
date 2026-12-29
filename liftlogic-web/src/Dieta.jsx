@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { supabase } from "./lib/supabase";
+import { salvou } from "./lib/salvou";
 import { useTravado } from "./lib/useTravado";
 import { agendarNotificacoesDieta } from "./lib/notifications";
 import {
@@ -96,7 +97,7 @@ export default function Dieta({ user, compact = false, onAjuda }) {
 
   const [salvarRefeicao] = useTravado(async (refeicaoId, conteudo) => {
     setSalvando(true);
-    await supabase.from("dieta_plano").upsert(
+    const gravou = await salvou(supabase.from("dieta_plano").upsert(
       {
         user_id: user.id,
         refeicao: refeicaoId,
@@ -104,13 +105,14 @@ export default function Dieta({ user, compact = false, onAjuda }) {
         updated_at: new Date().toISOString(),
       },
       { onConflict: "user_id,refeicao" },
-    );
+    ));
+    setSalvando(false);
+    if (!gravou) return;
     setPlano((prev) => {
       const novo = { ...prev, [refeicaoId]: conteudo };
       agendarNotificacoesDieta(REFEICOES, novo);
       return novo;
     });
-    setSalvando(false);
   });
 
   const KCAL_DIETAS = {
@@ -212,7 +214,7 @@ export default function Dieta({ user, compact = false, onAjuda }) {
         { onConflict: "user_id,refeicao" },
       ),
     );
-    await Promise.all(updates);
+    if (!(await salvou(...updates))) return;
     setPlano((prev) => ({ ...prev, ...dieta }));
     setShowSugestao(false);
   });

@@ -15,6 +15,7 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { supabase } from "./lib/supabase";
+import { salvou } from "./lib/salvou";
 import Habitos from "./Habitos";
 import Dieta from "./Dieta";
 import Suplementos from "./Suplementos";
@@ -315,9 +316,9 @@ export default function Home({
         .from("treinos_finalizados")
         .select("id, tempo_segundos, kcal")
         .eq("user_id", user.id)
-        .gte("created_at", inicioAno),
+        .gte("created_at", new Date(inicioAno + "T00:00:00").toISOString()),
       supabase
-        .from("habitos_check")
+        .from("habitos_registro")
         .select("data")
         .eq("user_id", user.id)
         .eq("concluido", true)
@@ -595,7 +596,7 @@ export default function Home({
         .from("treinos_finalizados")
         .select("kcal, created_at")
         .eq("user_id", user.id)
-        .gte("created_at", hoje + "T03:00:00Z")
+        .gte("created_at", new Date(hoje + "T00:00:00").toISOString())
         .lte(
           "created_at",
           new Date(new Date(hoje).getTime() + 86400000)
@@ -794,11 +795,6 @@ export default function Home({
     });
     const chave = datasSemana[0];
     setChaveSemanaRotina(chave);
-    const desativadoGeral =
-      localStorage.getItem("df_resumo_rotina_ativado") === "false";
-    const oculto =
-      desativadoGeral ||
-      localStorage.getItem(`home_resumo_rotina_oculto_${chave}`) === "true";
 
     const { data: diasSemana } = await supabase
       .from("rotina_dias")
@@ -810,7 +806,7 @@ export default function Home({
     const ids = diasSemana.map((d) => d.id);
     const { data: tarefasSemana } = await supabase
       .from("rotina_tarefas")
-      .select("dia_id, periodo, texto")
+      .select("dia_id, periodo, texto, ordem")
       .in("dia_id", ids);
 
     const NOMES_DIA = [
@@ -831,7 +827,8 @@ export default function Home({
             .sort(
               (a, b) =>
                 (ORDEM_PERIODO[a.periodo] ?? 9) -
-                (ORDEM_PERIODO[b.periodo] ?? 9),
+                  (ORDEM_PERIODO[b.periodo] ?? 9) ||
+                (a.ordem ?? 0) - (b.ordem ?? 0),
             )
         : [];
       const nomeDia = NOMES_DIA[new Date(data + "T00:00:00").getDay()];
@@ -898,17 +895,16 @@ export default function Home({
   };
 
   const toggleTarefa = async (tarefa) => {
-    const nova = !tarefa.concluida;
-    await supabase
-      .from("rotina_tarefas")
-      .update({ concluida: nova })
-      .eq("id", tarefa.id);
-    setRotina((prev) => ({
-      ...prev,
-      tarefas: prev.tarefas.map((t) =>
-        t.id === tarefa.id ? { ...t, concluida: nova } : t,
-      ),
-    }));
+    const marcar = (concluida) =>
+      setRotina((prev) => ({
+        ...prev,
+        tarefas: prev.tarefas.map((t) => (t.id === tarefa.id ? { ...t, concluida } : t)),
+      }));
+    marcar(!tarefa.concluida);
+    const gravou = await salvou(
+      supabase.from("rotina_tarefas").update({ concluida: !tarefa.concluida }).eq("id", tarefa.id),
+    );
+    if (!gravou) marcar(tarefa.concluida);
   };
 
   const nome = perfil?.nome

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { supabase } from "./lib/supabase";
+import { salvou } from "./lib/salvou";
 import { useTravado } from "./lib/useTravado";
 import { toast } from "./lib/toast";
 import { askConfirm, askPrompt } from "./lib/confirm";
@@ -370,20 +371,20 @@ export default function Planos({ user }) {
   const renomearPlano = async () => {
     const t = await askPrompt("Novo nome do plano:", plano.titulo);
     if (!t || !t.trim()) return;
-    await supabase
+    if (!(await salvou(supabase
       .from("planos")
       .update({ titulo: t.trim() })
-      .eq("id", plano.id);
+      .eq("id", plano.id)))) return;
     setPlanos((prev) =>
       prev.map((p) => (p.id === plano.id ? { ...p, titulo: t.trim() } : p)),
     );
   };
 
   const mudarPrazo = async (valor) => {
-    await supabase
+    if (!(await salvou(supabase
       .from("planos")
       .update({ prazo: valor || null })
-      .eq("id", plano.id);
+      .eq("id", plano.id)))) return;
     setPlanos((prev) =>
       prev.map((p) => (p.id === plano.id ? { ...p, prazo: valor || null } : p)),
     );
@@ -394,7 +395,7 @@ export default function Planos({ user }) {
       `Apagar o plano "${plano.titulo}" e todos os itens dele?`,
     );
     if (!ok) return;
-    await supabase.from("planos").delete().eq("id", plano.id);
+    if (!(await salvou(supabase.from("planos").delete().eq("id", plano.id)))) return;
     setPlanos((prev) => prev.filter((p) => p.id !== plano.id));
     setItens((prev) => prev.filter((i) => i.plano_id !== plano.id));
     setAbertoId(null);
@@ -486,18 +487,18 @@ export default function Planos({ user }) {
   const apagarGrupo = async (grupo) => {
     const ok = await askConfirm(`Apagar o grupo "${grupo}" e os itens dele?`);
     if (!ok) return;
-    await supabase
+    if (!(await salvou(supabase
       .from("plano_itens")
       .delete()
       .eq("plano_id", plano.id)
-      .eq("grupo", grupo);
+      .eq("grupo", grupo)))) return;
     setItens((prev) =>
       prev.filter((i) => !(i.plano_id === plano.id && i.grupo === grupo)),
     );
   };
 
   const apagarItem = async (item) => {
-    await supabase.from("plano_itens").delete().eq("id", item.id);
+    if (!(await salvou(supabase.from("plano_itens").delete().eq("id", item.id)))) return;
     setItens((prev) => prev.filter((i) => i.id !== item.id));
     setEditando(null);
   };

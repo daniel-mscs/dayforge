@@ -7,6 +7,7 @@ import React, {
   Suspense,
 } from "react";
 import { supabase } from "./lib/supabase";
+import { salvou } from "./lib/salvou";
 import { TextToSpeech } from "@capacitor-community/text-to-speech";
 import ModalDescanso from "./ModalDescanso";
 import {
@@ -1193,28 +1194,23 @@ function Treino({ logout, user, abrirPerfil, onAbrirPerfilConcluido }) {
 
   useEffect(() => {
     if (subAbaTreino !== "stats" || exercicios.length === 0) return;
-    Promise.all(
-      [...new Set(exercicios.map((ex) => ex.nome))].map(async (nome) => {
-        const { data } = await supabase
-          .from("historico_carga")
-          .select("carga, created_at")
-          .eq("user_id", user.id)
-          .eq("exercicio_nome", nome)
-          .order("carga", { ascending: false })
-          .limit(1);
-        return {
-          nome,
-          pr: data?.[0]?.carga || null,
-          data: data?.[0]?.created_at || null,
-        };
-      }),
-    ).then((results) => {
-      const map = {};
-      results.forEach((r) => {
-        map[r.nome] = { pr: r.pr, data: r.data };
+    // Uma consulta só (antes era uma por exercício) e o recorde sai daqui
+    supabase
+      .from("historico_carga")
+      .select("exercicio_nome, carga, created_at")
+      .eq("user_id", user.id)
+      .order("carga", { ascending: false })
+      .order("id")
+      .then(({ data }) => {
+        const map = Object.fromEntries(
+          exercicios.map((ex) => [ex.nome, { pr: null, data: null }]),
+        );
+        (data || []).forEach((r) => {
+          const m = map[r.exercicio_nome];
+          if (m && !m.data) map[r.exercicio_nome] = { pr: r.carga || null, data: r.created_at };
+        });
+        setPrs(map);
       });
-      setPrs(map);
-    });
   }, [subAbaTreino, exercicios.length]);
 
   // ── Mobilidade ──────────────────────────────────────────────
@@ -1355,7 +1351,7 @@ function Treino({ logout, user, abrirPerfil, onAbrirPerfilConcluido }) {
   };
 
   const removerExercicioMobilidade = async (id) => {
-    await supabase.from("mobilidade_exercicios").delete().eq("id", id);
+    if (!(await salvou(supabase.from("mobilidade_exercicios").delete().eq("id", id)))) return;
     setMobilidadeExercicios((prev) => prev.filter((ex) => ex.id !== id));
   };
 
@@ -1403,14 +1399,14 @@ function Treino({ logout, user, abrirPerfil, onAbrirPerfilConcluido }) {
       .eq("user_id", user.id)
       .eq("tipo", tipoPorNome(nomeRotinaGuiada))
       .eq("data", hojeStr);
-    await supabase.from("mobilidade_log").insert([
+    if (!(await salvou(supabase.from("mobilidade_log").insert([
       {
         user_id: user.id,
         data: hojeStr,
         rotina: nomeRotinaGuiada,
         tipo: tipoPorNome(nomeRotinaGuiada),
       },
-    ]);
+    ])))) return;
     if (!count)
       await ganharXP(
         user.id,
@@ -1582,7 +1578,7 @@ function Treino({ logout, user, abrirPerfil, onAbrirPerfilConcluido }) {
         .eq("id", ex.id)
         .eq("user_id", user.id),
     );
-    await Promise.all(updates);
+    if (!(await salvou(...updates))) buscarExercicios();
   };
 
   const finalizarTreino = () => {
@@ -2080,11 +2076,11 @@ function Treino({ logout, user, abrirPerfil, onAbrirPerfilConcluido }) {
   };
 
   const desvincularSuperset = async (ex) => {
-    await supabase
+    if (!(await salvou(supabase
       .from("exercicio")
       .update({ superset_id: null })
       .eq("superset_id", ex.superset_id)
-      .eq("user_id", user.id);
+      .eq("user_id", user.id)))) return;
     buscarExercicios();
   };
 
@@ -4165,8 +4161,8 @@ Puxada frontal 4x10
               </button>
               <button
                 onClick={async () => {
-                  await Promise.all(
-                    exerciciosFiltrados.map((ex) =>
+                  const apagou = await salvou(
+                    ...exerciciosFiltrados.map((ex) =>
                       supabase
                         .from("exercicio")
                         .delete()
@@ -4175,7 +4171,7 @@ Puxada frontal 4x10
                     ),
                   );
                   buscarExercicios();
-                  setModalConfirmarApagarTreino(false);
+                  if (apagou) setModalConfirmarApagarTreino(false);
                 }}
                 style={{
                   flex: 1,

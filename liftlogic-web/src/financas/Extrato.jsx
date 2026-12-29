@@ -1,6 +1,6 @@
 import React, { useState } from "react";
 import { Banknote, CreditCard, Receipt, Search, TrendingUp, Wallet } from "lucide-react";
-import { CORES_CATEGORIA, contaPaga, dataBR, fmtBRL, idxDaData, idxMes, dataLocal, nomeMes, pagamentoDeFatura, soma, valorConta } from "../lib/financas";
+import { CORES_CATEGORIA, contaPaga, dataBR, ehSobra, fmtBRL, idxDaData, idxMes, dataLocal, nomeMes, pagamentoDeFatura, soma, valorConta } from "../lib/financas";
 import { Bloco, Chips, COR, Etiqueta, Linha, Marcar, Vazio } from "./ui";
 
 const TIPOS = {
@@ -51,11 +51,11 @@ export default function Extrato({ fin, i, filtroInicial, editar }) {
       grupos.get(k).push(l);
     });
 
-  const entrou = soma(lista.filter((l) => l.tipo === "entrada"), (l) => l.valor);
+  const entrou = soma(lista.filter((l) => l.tipo === "entrada" && !ehSobra(l.nome)), (l) => l.valor);
   // Com as compras do cartão na lista, somar também o pagamento da fatura contaria 2x
   const ehFatura = (l) => (l.tipo === "conta" || l.tipo === "gasto") && !!pagamentoDeFatura(l.nome, d.cartoes);
   const temFatura = filtro === "tudo" && lista.some(ehFatura) && lista.some((l) => l.tipo === "cartao");
-  const saiu = soma(lista.filter((l) => l.tipo !== "entrada" && !(temFatura && ehFatura(l))), (l) => l.valor);
+  const saiu = soma(lista.filter((l) => l.tipo !== "entrada" && !l.x.repetido && !(temFatura && ehFatura(l))), (l) => l.valor);
 
   return (
     <Bloco>
@@ -102,7 +102,7 @@ export default function Extrato({ fin, i, filtroInicial, editar }) {
                 nome={l.nome}
                 detalhe={
                   <>
-                    {[t.nome.replace(/s$/, ""), l.cat, l.x.total_parcelas > 1 && `${l.x.parcela_atual}/${l.x.total_parcelas}`, pendente && "falta pagar"].filter(Boolean).join(" · ")}
+                    {[t.nome.replace(/s$/, ""), l.cat, l.x.total_parcelas > 1 && `${l.x.parcela_atual}/${l.x.total_parcelas}`, pendente && "falta pagar", l.x.repetido && "repetido, não soma", l.tipo === "entrada" && ehSobra(l.nome) && "saldo do começo do mês"].filter(Boolean).join(" · ")}
                     {l.x.pessoa && <> <Etiqueta>{l.x.pessoa}</Etiqueta></>}
                   </>
                 }

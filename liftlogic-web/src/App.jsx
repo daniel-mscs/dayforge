@@ -61,18 +61,11 @@ function App() {
     });
 
     // Depois verifica sessão existente
-    supabase.auth.getSession().then(async ({ data: { session } }) => {
-      setSession(session);
-      if (session) {
-        const { data: perfil } = await supabase
-          .from("perfil")
-          .select("nome, data_nascimento")
-          .eq("user_id", session.user.id)
-          .single();
-        if (!perfil?.nome) setPrecisaOnboarding(true);
-      }
-      setCarregando(false);
-    });
+    supabase.auth
+      .getSession()
+      .then(({ data: { session } }) => setSession(session))
+      .catch(() => {})
+      .finally(() => setCarregando(false));
 
     const refreshInterval = setInterval(
       async () => {
@@ -90,8 +83,32 @@ function App() {
     };
   }, []);
 
+  // Conta sem nome no perfil: abre o cadastro inicial. Vale também pra quem
+  // acabou de criar a conta. Se a consulta falhar (sem internet), não abre.
+  const userId = session?.user?.id;
+  useEffect(() => {
+    if (!userId) return;
+    const chave = `df_cadastro_ok_${userId}`;
+    if (localStorage.getItem(chave)) return;
+    let vale = true;
+    supabase
+      .from("perfil")
+      .select("nome")
+      .eq("user_id", userId)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (!vale || error) return;
+        if (data?.nome) localStorage.setItem(chave, "1");
+        else setPrecisaOnboarding(true);
+      });
+    return () => {
+      vale = false;
+    };
+  }, [userId]);
+
   const logout = async () => {
     await supabase.auth.signOut();
+    setPrecisaOnboarding(false);
     setSession(null);
   };
 

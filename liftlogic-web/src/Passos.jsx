@@ -10,6 +10,7 @@ import {
   Lightbulb,
 } from "lucide-react";
 import { supabase } from "./lib/supabase";
+import { salvou } from "./lib/salvou";
 import { useTravado } from "./lib/useTravado";
 import {
   BarChart,
@@ -118,7 +119,7 @@ export default function Passos({ user, onAjuda }) {
   });
 
   const deletarRegistro = async (id) => {
-    await supabase.from("passos_registro").delete().eq("id", id);
+    if (!(await salvou(supabase.from("passos_registro").delete().eq("id", id)))) return;
     setRegistros((prev) => prev.filter((r) => r.id !== id));
   };
 
@@ -128,12 +129,12 @@ export default function Passos({ user, onAjuda }) {
       toast("Meta inválida!", "error");
       return;
     }
-    await supabase
+    if (!(await salvou(supabase
       .from("passos_meta")
       .upsert(
         { user_id: user.id, meta_passos: val },
         { onConflict: "user_id" },
-      );
+      )))) return;
     setMeta(val);
     setMetaInput("");
     setEditandoMeta(false);

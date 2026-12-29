@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import { supabase } from "./lib/supabase";
+import { salvou } from "./lib/salvou";
 import { gravarCache, lerCache } from "./lib/cacheTela";
 import { toast } from "./lib/toast";
 import { askConfirm } from "./lib/confirm";
@@ -179,6 +180,14 @@ function TarefaItem({
     </div>
   );
 }
+
+// Em blocos: um ano inteiro de ids num pedido só passa do limite do endereço
+const apagarTarefasDosDias = (ids) =>
+  salvou(
+    ...Array.from({ length: Math.ceil(ids.length / 100) }, (_, n) =>
+      supabase.from("rotina_tarefas").delete().in("dia_id", ids.slice(n * 100, n * 100 + 100)),
+    ),
+  );
 
 export default function Rotina({ user }) {
   // Abre com o que estava no aparelho e atualiza por trás
@@ -392,8 +401,8 @@ export default function Rotina({ user }) {
       );
       if (!confirmado) return;
       const ids = dias.map((d) => d.id);
-      await supabase.from("rotina_tarefas").delete().in("dia_id", ids);
-      await supabase.from("rotina_dias").delete().eq("user_id", user.id);
+      if (!(await apagarTarefasDosDias(ids))) return;
+      if (!(await salvou(supabase.from("rotina_dias").delete().eq("user_id", user.id)))) return;
     }
 
     setGerando(true);
@@ -452,17 +461,16 @@ export default function Rotina({ user }) {
   };
 
   const toggleTarefa = async (diaId, periodo, tarefa) => {
-    const nova = !tarefa.concluida;
-    await supabase
-      .from("rotina_tarefas")
-      .update({ concluida: nova })
-      .eq("id", tarefa.id);
-    mudarDia(diaId, (dia) => ({
-      ...dia,
-      [periodo]: (dia[periodo] || []).map((t) =>
-        t.id === tarefa.id ? { ...t, concluida: nova } : t,
-      ),
-    }));
+    const marcar = (concluida) =>
+      mudarDia(diaId, (dia) => ({
+        ...dia,
+        [periodo]: (dia[periodo] || []).map((t) => (t.id === tarefa.id ? { ...t, concluida } : t)),
+      }));
+    marcar(!tarefa.concluida);
+    const gravou = await salvou(
+      supabase.from("rotina_tarefas").update({ concluida: !tarefa.concluida }).eq("id", tarefa.id),
+    );
+    if (!gravou) marcar(tarefa.concluida);
   };
 
   const deletarTarefa = async (diaId, periodo, tarefaId) => {
@@ -486,10 +494,10 @@ export default function Rotina({ user }) {
       setEditando(null);
       return;
     }
-    await supabase
+    if (!(await salvou(supabase
       .from("rotina_tarefas")
       .update({ texto: novoTexto.trim() })
-      .eq("id", tarefa.id);
+      .eq("id", tarefa.id)))) return;
     mudarDia(diaId, (dia) => ({
       ...dia,
       [periodo]: (dia[periodo] || []).map((t) =>
@@ -506,8 +514,8 @@ export default function Rotina({ user }) {
     if (!ok) return;
     rodada.current++; // descarta busca em andamento
     const ids = dias.map((d) => d.id);
-    await supabase.from("rotina_tarefas").delete().in("dia_id", ids);
-    await supabase.from("rotina_dias").delete().eq("user_id", user.id);
+    if (!(await apagarTarefasDosDias(ids))) return;
+    if (!(await salvou(supabase.from("rotina_dias").delete().eq("user_id", user.id)))) return;
     setDias([]);
     setTarefas({});
     setDiaSelecionado(null);
@@ -605,11 +613,12 @@ export default function Rotina({ user }) {
     const newIndex = itens.findIndex((t) => t.id === over.id);
     const novaOrdem = arrayMove(itens, oldIndex, newIndex);
     mudarDia(diaId, (dia) => ({ ...dia, [periodo]: novaOrdem }));
-    await Promise.all(
-      novaOrdem.map((t, i) =>
+    const gravou = await salvou(
+      ...novaOrdem.map((t, i) =>
         supabase.from("rotina_tarefas").update({ ordem: i }).eq("id", t.id),
       ),
     );
+    if (!gravou) mudarDia(diaId, (dia) => ({ ...dia, [periodo]: itens }));
   };
 
   const diaSel = dias.find((d) => d.id === diaSelecionado);
@@ -638,123 +647,6 @@ export default function Rotina({ user }) {
           : "PDF gerado (não consegui salvar)",
         salvoEm ? "success" : "error",
       );
-    } catch (e) {
-      toast("Erro ao gerar PDF: " + e.message, "error");
-    }
-    setExportandoPdf(false);
-  };
-
-  const exportarPdfDiasAntigo = async (diaIds) => {
-    const diasOrdenados = diaIds
-      .map((id) => dias.find((d) => d.id === id))
-      .filter(Boolean)
-      .sort((a, b) => (a.data < b.data ? -1 : a.data > b.data ? 1 : 0));
-    if (diasOrdenados.length === 0) return;
-
-    setExportandoPdf(true);
-    try {
-      const { jsPDF } = await import("jspdf");
-      const doc = new jsPDF({ unit: "pt", format: "a4" });
-      const margemX = 48;
-      let y = 56;
-      let primeiraPagina = true;
-
-      diasOrdenados.forEach((dia) => {
-        if (!primeiraPagina) {
-          doc.addPage();
-          y = 56;
-        }
-        primeiraPagina = false;
-
-        doc.setFont("helvetica", "bold");
-        doc.setFontSize(16);
-        doc.text("DayForge — Rotina", margemX, y);
-        y += 22;
-
-        doc.setFontSize(12);
-        doc.setTextColor(100);
-        const dataFormatada = new Date(
-          dia.data + "T00:00:00",
-        ).toLocaleDateString("pt-BR", {
-          weekday: "long",
-          day: "2-digit",
-          month: "2-digit",
-          year: "numeric",
-        });
-        doc.text(`${labelData(dia.data)} — ${dataFormatada}`, margemX, y);
-        y += 28;
-        doc.setTextColor(0);
-
-        const temAlgumaTarefa = PERIODOS.some(
-          (p) => (tarefas[dia.id]?.[p] || []).length > 0,
-        );
-        if (!temAlgumaTarefa) {
-          doc.setFont("helvetica", "italic");
-          doc.setFontSize(11);
-          doc.setTextColor(140);
-          doc.text("Sem tarefas nesse dia.", margemX, y);
-          doc.setTextColor(0);
-          return;
-        }
-
-        PERIODOS.forEach((periodo) => {
-          const itens = tarefas[dia.id]?.[periodo] || [];
-          if (itens.length === 0) return;
-
-          if (y > 760) {
-            doc.addPage();
-            y = 56;
-          }
-
-          doc.setFont("helvetica", "bold");
-          doc.setFontSize(13);
-          doc.text(periodo, margemX, y);
-          y += 18;
-
-          doc.setFont("helvetica", "normal");
-          doc.setFontSize(11);
-          itens.forEach((t) => {
-            if (y > 780) {
-              doc.addPage();
-              y = 56;
-            }
-            const caixa = t.concluida ? "[x]" : "[ ]";
-            const linhas = doc.splitTextToSize(
-              `${caixa} ${t.texto}`,
-              500 - margemX,
-            );
-            doc.text(linhas, margemX + 10, y);
-            y += 16 * linhas.length;
-          });
-          y += 10;
-        });
-      });
-
-      const nomeArquivo =
-        diasOrdenados.length === 1
-          ? `rotina-${diasOrdenados[0].data}.pdf`
-          : `rotina-${diasOrdenados[0].data}_a_${diasOrdenados[diasOrdenados.length - 1].data}.pdf`;
-      const blob = doc.output("blob");
-
-      if (
-        navigator.share &&
-        navigator.canShare &&
-        navigator.canShare({
-          files: [new File([blob], nomeArquivo, { type: "application/pdf" })],
-        })
-      ) {
-        await navigator.share({
-          title: "Minha rotina — DayForge",
-          files: [new File([blob], nomeArquivo, { type: "application/pdf" })],
-        });
-      } else {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = nomeArquivo;
-        a.click();
-        URL.revokeObjectURL(url);
-      }
     } catch (e) {
       toast("Erro ao gerar PDF: " + e.message, "error");
     }

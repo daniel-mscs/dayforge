@@ -159,7 +159,7 @@ export default function Coach({ user }) {
           .gte("data", inicio)
           .lte("data", fim),
         supabase
-          .from("habitos_check")
+          .from("habitos_registro")
           .select("*")
           .eq("user_id", user.id)
           .gte("data", inicio)
@@ -490,7 +490,7 @@ Seja direto, use os números reais, evite respostas genéricas.`;
                   gap: 4,
                 }}
               >
-                <p.icon size={16} />
+                <p.icon size={16} color={sel ? "#818cf8" : "#94a3b8"} />
                 <span
                   style={{
                     fontSize: 11,
@@ -714,7 +714,7 @@ Seja direto, use os números reais, evite respostas genéricas.`;
                   textDecoration: "none",
                 }}
               >
-                <ia.icon size={20} />
+                <ia.icon size={20} color="#94a3b8" />
                 <span
                   style={{ fontSize: 11, color: "#94a3b8", fontWeight: 600 }}
                 >

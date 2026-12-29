@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { supabase } from "./lib/supabase";
+import { salvou } from "./lib/salvou";
 import Manequim from "./Manequim";
 import { useTravado } from "./lib/useTravado";
 import {
@@ -148,16 +149,16 @@ export default function Peso({ user, onAjuda }) {
       }
       setRegistros((prev) => [data[0], ...prev]);
     }
-    await supabase
+    if (!(await salvou(supabase
       .from("perfil")
-      .upsert({ user_id: user.id, peso: val }, { onConflict: "user_id" });
+      .upsert({ user_id: user.id, peso: val }, { onConflict: "user_id" })))) return;
     setPerfil((prev) => ({ ...prev, peso: val }));
     setPesoInput("");
     await ganharXP(user.id, "peso_registrado");
   });
 
   const deletarRegistro = async (id) => {
-    await supabase.from("peso_registro").delete().eq("id", id);
+    if (!(await salvou(supabase.from("peso_registro").delete().eq("id", id)))) return;
     setRegistros((prev) => prev.filter((r) => r.id !== id));
   };
 
@@ -167,9 +168,9 @@ export default function Peso({ user, onAjuda }) {
       toast("Meta inválida!", "warning");
       return;
     }
-    await supabase
+    if (!(await salvou(supabase
       .from("perfil")
-      .upsert({ user_id: user.id, meta_peso: val }, { onConflict: "user_id" });
+      .upsert({ user_id: user.id, meta_peso: val }, { onConflict: "user_id" })))) return;
     setMeta(val);
     setMetaInput("");
     setEditandoMeta(false);
@@ -1158,10 +1159,10 @@ export default function Peso({ user, onAjuda }) {
                         </div>
                         <button
                           onClick={async () => {
-                            await supabase
+                            if (!(await salvou(supabase
                               .from("medidas_registro")
                               .delete()
-                              .eq("id", m.id);
+                              .eq("id", m.id)))) return;
                             setMedidas((prev) =>
                               prev.filter((x) => x.id !== m.id),
                             );
@@ -1278,7 +1279,7 @@ export default function Peso({ user, onAjuda }) {
                 </div>
               </div>
               <ResponsiveContainer width="100%" height={200}>
-                <LineChart data={dadosGrafico}>
+                <LineChart data={tendencia.length ? tendencia : dadosGrafico}>
                   <defs>
                     <linearGradient id="pesoGrad" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="5%" stopColor="#6366f1" stopOpacity={0.2} />
@@ -1315,7 +1316,6 @@ export default function Peso({ user, onAjuda }) {
                   {tendencia.length >= 2 && (
                     <Line
                       type="monotone"
-                      data={tendencia}
                       dataKey="tend"
                       stroke="#f59e0b"
                       strokeWidth={1}

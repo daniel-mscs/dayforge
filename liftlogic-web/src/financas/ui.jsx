@@ -207,7 +207,7 @@ export function Folha({ titulo, sub, onFechar, children, rodape }) {
         aria-label={titulo}
         onClick={(e) => e.stopPropagation()}
         style={{
-          width: "100%", maxWidth: 520, maxHeight: "92dvh", display: "flex", flexDirection: "column",
+          width: "100%", maxWidth: 520, height: "min(88dvh, 700px)", display: "flex", flexDirection: "column",
           background: "#161b26", border: "1px solid #ffffff14", borderBottom: "none", borderRadius: "20px 20px 0 0",
         }}
       >
@@ -220,7 +220,7 @@ export function Folha({ titulo, sub, onFechar, children, rodape }) {
             <X size={18} />
           </button>
         </div>
-        <div style={{ overflowY: "auto", padding: "0 18px 18px", flex: 1 }}>{children}</div>
+        <div style={{ overflowY: "auto", scrollbarGutter: "stable", overscrollBehavior: "contain", padding: "0 18px 18px", flex: 1, minHeight: 0 }}>{children}</div>
         {rodape && (
           <div style={{ padding: "12px 18px calc(14px + env(safe-area-inset-bottom))", borderTop: "1px solid #ffffff10", display: "flex", gap: 8 }}>
             {rodape}

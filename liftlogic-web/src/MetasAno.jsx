@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { supabase } from "./lib/supabase";
+import { salvou } from "./lib/salvou";
 import { useTravado } from "./lib/useTravado";
 import { toast } from "./lib/toast";
 import { askConfirm } from "./lib/confirm";
@@ -212,7 +213,7 @@ export default function MetasAno({ user }) {
 
   const remover = async (m) => {
     if (!(await askConfirm("Remover essa meta do ano?"))) return;
-    await supabase.from("metas_pessoais").delete().eq("id", m.id);
+    if (!(await salvou(supabase.from("metas_pessoais").delete().eq("id", m.id)))) return;
     setMetas((p) => p.filter((x) => x.id !== m.id));
   };
 

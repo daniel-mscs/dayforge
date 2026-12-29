@@ -26,6 +26,7 @@ export default function PlanoAno({ fin, idxHoje }) {
   const vivo = useMemo(() => planoVivo(planos[ano], d, ano, idxHoje, regra), [planos, d, ano, idxHoje, regra]);
   const plano = vivo.plano;
   const c = useMemo(() => calcularPlano(plano), [plano]);
+  const repetidos = d.gastos.filter((g) => g.repetido);
   const real = useMemo(() => realDoAno(d, ano, idxHoje, regra), [d, ano, idxHoje, regra]);
   const temPlano = guardado.linhas.length > 0;
   const anterior = planos[ano - 1]?.linhas?.length ? calcularPlano(planoVivo(planos[ano - 1], d, ano - 1, idxHoje, regra).plano) : null;
@@ -110,6 +111,17 @@ export default function PlanoAno({ fin, idxHoje }) {
           </p>
         )}
       </Bloco>
+
+      {repetidos.length > 0 && (
+        <Bloco titulo={`${repetidos.length} gastos repetidos`} dica="Eles estão em Gastos e também em Contas do mesmo mês. Já deixei de somar duas vezes.">
+          <div style={{ fontSize: 13, color: COR.txt2, lineHeight: 1.5, marginBottom: 10 }}>
+            {[...new Set(repetidos.map((g) => g.nome.trim()))].join(", ")} · de {mesCurto(Math.min(...repetidos.map((g) => idxMes(g.ano, g.mes))))} a {mesCurto(Math.max(...repetidos.map((g) => idxMes(g.ano, g.mes))))}
+          </div>
+          <Botao tipo="leve" onClick={async () => {
+            if ((await askConfirm(`Apagar os ${repetidos.length} gastos repetidos? As contas continuam.`, { textoConfirmar: "Apagar" })) && (await fin.apagar("gastos", repetidos.map((g) => g.id)))) toast("Repetidos apagados.", "success");
+          }}>Apagar os repetidos</Botao>
+        </Bloco>
+      )}
 
       {temPlano && (
         <Bloco titulo="Sobra mês a mês" dica="Toque no mês pra ver a conta.">

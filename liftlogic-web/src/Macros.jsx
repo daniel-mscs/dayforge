@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { supabase } from "./lib/supabase";
+import { salvou } from "./lib/salvou";
 import { useTravado } from "./lib/useTravado";
 import {
   BarChart,
@@ -174,7 +175,7 @@ export default function Macros({ user, onAjuda }) {
         .from("treinos_finalizados")
         .select("kcal, created_at")
         .eq("user_id", user.id)
-        .gte("created_at", hoje + "T03:00:00Z")
+        .gte("created_at", new Date(hoje + "T00:00:00").toISOString())
         .lte(
           "created_at",
           new Date(new Date(hoje).getTime() + 86400000)
@@ -363,7 +364,7 @@ export default function Macros({ user, onAjuda }) {
   });
 
   const deletarRegistro = async (id) => {
-    await supabase.from("macros_registro").delete().eq("id", id);
+    if (!(await salvou(supabase.from("macros_registro").delete().eq("id", id)))) return;
     setRegistros((prev) => prev.filter((r) => r.id !== id));
   };
 
@@ -373,9 +374,9 @@ export default function Macros({ user, onAjuda }) {
       toast("Meta inválida!", "warning");
       return;
     }
-    await supabase
+    if (!(await salvou(supabase
       .from("macros_meta")
-      .upsert({ user_id: user.id, meta_kcal: val }, { onConflict: "user_id" });
+      .upsert({ user_id: user.id, meta_kcal: val }, { onConflict: "user_id" })))) return;
     setMeta(val);
     setMetaInput("");
     setEditandoMeta(false);
@@ -1319,11 +1320,11 @@ export default function Macros({ user, onAjuda }) {
               onClick={async () => {
                 if (!(await askConfirm("Zerar todos os registros de hoje?")))
                   return;
-                await supabase
+                if (!(await salvou(supabase
                   .from("macros_registro")
                   .delete()
                   .eq("user_id", user.id)
-                  .eq("data", hoje);
+                  .eq("data", hoje)))) return;
                 setRegistros([]);
               }}
             >
@@ -1622,10 +1623,10 @@ export default function Macros({ user, onAjuda }) {
                 <button
                   className="supl-del-btn"
                   onClick={async () => {
-                    await supabase
+                    if (!(await salvou(supabase
                       .from("alimentos_custom")
                       .delete()
-                      .eq("id", f.id);
+                      .eq("id", f.id)))) return;
                     setCustomFoods((prev) => prev.filter((x) => x.id !== f.id));
                   }}
                 >

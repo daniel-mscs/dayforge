@@ -1,12 +1,13 @@
 // O plano do ano lê o que já está lançado em cada mês (entradas, contas, gastos
 // e cartão) e usa o que foi preenchido à mão no que ainda falta. Funções puras.
 // As linhas que vêm dos lançamentos têm id "conta-..." e nunca são salvas.
-import { CATEGORIAS, MESES, PREFIXO_REEMBOLSO, adivinharCategoria, calcularMes, chavePessoa, grupoDaCategoria, idxMes, r2, soma } from "./financas.js";
+import { CATEGORIAS, MESES, PREFIXO_REEMBOLSO, adivinharCategoria, calcularMes, chavePessoa, ehSobra, grupoDaCategoria, idxMes, r2, soma } from "./financas.js";
 
 const DOZE = Array.from({ length: 12 }, (_, m) => m);
 const PREFIXO = "conta-";
 const doCartao = (g) => ({ id: `${PREFIXO}cartao-${g}`, nome: g === "essenciais" ? "Cartão (essenciais)" : "Cartão (resto da fatura)" });
 
+export { ehSobra };
 export const ehDosLancamentos = (l) => l.id.startsWith(PREFIXO);
 
 function contasDoAno(d, ano, idxHoje, regra) {
@@ -65,10 +66,6 @@ function contasDoAno(d, ano, idxHoje, regra) {
   const linhas = [...mapa.values()].filter((l) => soma(l.valores, (v) => v) > 0).sort((a, b) => soma(b.valores, (v) => v) - soma(a.valores, (v) => v));
   return { linhas, repetidos: repetiu ? repetidos.map((m) => MESES[m]) : [] };
 }
-
-// "Sobra de dezembro", "Saldo anterior": o plano já leva a sobra de um mês pro
-// outro, então isso não é renda nova
-export const ehSobra = (nome) => /^(o que )?(sobr|saldo|restou|resto do mes)/.test(chavePessoa(nome));
 
 // Entradas lançadas, por nome. O que alguém devolve só conta além da parte dele
 // que já ficou fora da fatura daquele mês.

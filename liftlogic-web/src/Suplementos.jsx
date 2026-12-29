@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { supabase } from "./lib/supabase";
+import { salvou } from "./lib/salvou";
 import { useTravado } from "./lib/useTravado";
 import { toast } from "./lib/toast";
 import { agendarNotificacoesSuplementos } from "./lib/notifications";
@@ -83,7 +84,8 @@ export default function Suplementos({
 
   const toggleCheck = async (suplId) => {
     const hoje = formatarData(new Date());
-    const atual = checks[suplId]?.concluido || false;
+    const antes = checks[suplId];
+    const atual = antes?.concluido || false;
     const novo = !atual;
     const hora = novo
       ? new Date().toLocaleTimeString("pt-BR", {
@@ -92,7 +94,7 @@ export default function Suplementos({
         })
       : null;
     setChecks((prev) => ({ ...prev, [suplId]: { concluido: novo, hora } }));
-    await supabase.from("suplementos_check").upsert(
+    const gravou = await salvou(supabase.from("suplementos_check").upsert(
       {
         user_id: user.id,
         data: hoje,
@@ -101,7 +103,11 @@ export default function Suplementos({
         hora,
       },
       { onConflict: "user_id,data,suplemento_id" },
-    );
+    ));
+    if (!gravou) {
+      setChecks((prev) => ({ ...prev, [suplId]: antes }));
+      return;
+    }
 
     // Baixa (ou devolve) 1 unidade do estoque, se o suplemento tiver controle
     const supl = lista.find((s) => s.id === suplId);
@@ -116,10 +122,10 @@ export default function Suplementos({
           s.id === suplId ? { ...s, estoque_atual: novoEstoque } : s,
         ),
       );
-      await supabase
+      if (!(await salvou(supabase
         .from("suplementos")
         .update({ estoque_atual: novoEstoque })
-        .eq("id", suplId);
+        .eq("id", suplId)))) return;
       if (
         novo &&
         novoEstoque <= (supl.estoque_alerta ?? 5) &&
@@ -190,7 +196,7 @@ export default function Suplementos({
   });
 
   const deletarSupl = async (id) => {
-    await supabase.from("suplementos").delete().eq("id", id);
+    if (!(await salvou(supabase.from("suplementos").delete().eq("id", id)))) return;
     setLista((prev) => prev.filter((s) => s.id !== id));
     setChecks((prev) => {
       const n = { ...prev };

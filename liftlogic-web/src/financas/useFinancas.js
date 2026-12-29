@@ -1,11 +1,11 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { supabase } from "../lib/supabase";
 import { toast } from "../lib/toast";
 import { gravarCache, lerCache } from "../lib/cacheTela";
 import { temColunasPessoa } from "../lib/financasDB";
 import {
   REGRA_PADRAO, idxMes, deIdx, lerCartao, lerRecorrente, camposPessoa, dataLocal, r2,
-  PREFIXO_REEMBOLSO, idxDaData, chavePessoa,
+  PREFIXO_REEMBOLSO, idxDaData, chavePessoa, marcarRepetidos,
 } from "../lib/financas";
 import { ehAssinatura, jaNoMes } from "../lib/assinaturas";
 
@@ -46,7 +46,8 @@ function gravarLocal(chave, v) {
 export function useFinancas(user) {
   // Abre com o que estava no aparelho e atualiza por trás
   const [salvo] = useState(() => lerCache("financas", user.id));
-  const [d, setDados] = useState(() => ({ ...VAZIO, ...salvo?.d }));
+  const [dados, setDados] = useState(() => ({ ...VAZIO, ...salvo?.d }));
+  const d = useMemo(() => marcarRepetidos(dados), [dados]);
   const [config, setConfig] = useState(salvo?.config || { dia_fechamento_cartao: 5, meta_investimento_mensal: 0 });
   const [colunas, setColunas] = useState(!!salvo?.colunas);
   const [estado, setEstado] = useState(salvo ? "pronto" : "carregando"); // carregando | pronto | erro
@@ -127,8 +128,8 @@ export function useFinancas(user) {
   }, [carregar]);
 
   useEffect(() => {
-    if (atualizado === "sim") gravarCache("financas", user.id, { d, config, colunas });
-  }, [atualizado, d, config, colunas, user.id]);
+    if (atualizado === "sim") gravarCache("financas", user.id, { d: dados, config, colunas });
+  }, [atualizado, dados, config, colunas, user.id]);
 
   const falhou = (error) => {
     if (error) toast(error.message, "error");
@@ -258,21 +259,21 @@ export function useFinancas(user) {
   useEffect(() => {
     regraRef.current = regra;
   }, [regra]);
+  const planosRef = useRef(planos);
+  useEffect(() => {
+    planosRef.current = planos;
+  }, [planos]);
   const salvarRegra = async (nova) => {
-    if (colunas && !(await gravarConfig({ regra: { ...nova, planos } }))) return false;
+    if (colunas && !(await gravarConfig({ regra: { ...nova, planos: planosRef.current } }))) return false;
     regraRef.current = nova;
     setRegra(nova);
     gravarLocal(chaveRegra, nova);
     return true;
   };
-  const planosRef = useRef(planos);
-  useEffect(() => {
-    planosRef.current = planos;
-  }, [planos]);
   const salvarPlano = async (ano, plano) => {
     const atual = planosRef.current;
     const novos = { ...atual, [ano]: typeof plano === "function" ? plano(atual[ano] || { saldo: 0, linhas: [] }) : plano };
-    if (colunas && !(await gravarConfig({ regra: { ...regra, planos: novos } }))) return false;
+    if (colunas && !(await gravarConfig({ regra: { ...regraRef.current, planos: novos } }))) return false;
     planosRef.current = novos;
     setPlanos(novos);
     gravarLocal(chavePlanos, novos);
