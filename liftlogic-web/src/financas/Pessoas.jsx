@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ChevronDown, ChevronUp, Copy, CreditCard, HandCoins, MessageCircle } from "lucide-react";
+import { ClipboardPaste, ChevronDown, ChevronUp, Copy, CreditCard, HandCoins, MessageCircle } from "lucide-react";
 import { toast } from "../lib/toast";
 import { askConfirm } from "../lib/confirm";
 import { useTravado } from "../lib/useTravado";
@@ -38,9 +38,10 @@ export default function Pessoas({ fin, pessoas, idxHoje, lancar, editar }) {
         <div style={{ fontSize: 13, color: COR.txt2, marginTop: 4 }}>
           {depois > 0 ? `Mais ${fmtBRL(depois)} em faturas e parcelas que ainda vão vencer.` : "Nenhuma parcela futura."}
         </div>
-        <div style={{ display: "flex", gap: 8, marginTop: 14 }}>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 14 }}>
           <Botao pequeno tipo="leve" onClick={() => lancar({ tipo: "cartao" })}><CreditCard size={14} /> Emprestei o cartão</Botao>
           <Botao pequeno tipo="leve" onClick={() => lancar({ tipo: "divida" })}><HandCoins size={14} /> Emprestei dinheiro</Botao>
+          <Botao pequeno tipo="leve" onClick={() => lancar({ tipo: "lista" })}><ClipboardPaste size={14} /> Colar lista</Botao>
         </div>
       </Bloco>
 

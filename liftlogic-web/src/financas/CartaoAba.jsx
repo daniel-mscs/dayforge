@@ -224,6 +224,9 @@ export default function CartaoAba({ fin, m, i, idxHoje, setI, qual: qualPedido, 
           <Botao tipo="leve" cor="#f97316" style={{ width: "100%", marginTop: 14 }} onClick={() => lancar({ tipo: "cartao", cartaoId: qual === "todos" ? null : qual })}>
             + Compra no cartão
           </Botao>
+          <Botao tipo="leve" style={{ width: "100%", marginTop: 8 }} onClick={() => lancar({ tipo: "lista", cartaoId: qual === "todos" ? null : qual })}>
+            Colar lista de compras
+          </Botao>
         </Bloco>
       )}
 

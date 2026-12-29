@@ -5,6 +5,7 @@ import { calcularMes, dataLocal, idxDaData, itensDePessoas, nomeMes, resumoPesso
 import { useFinancas } from "./financas/useFinancas";
 import { Botao, Chips, COR, Vazio } from "./financas/ui";
 import Lancar from "./financas/Lancar";
+import ColarLista from "./financas/ColarLista";
 import VisaoGeral from "./financas/VisaoGeral";
 import Extrato from "./financas/Extrato";
 import CartaoAba from "./financas/CartaoAba";
@@ -127,7 +128,8 @@ export default function SmartPocket({ user }) {
       {noAno && atualizado !== "nao" && <PlanoAno fin={fin} idxHoje={idxHoje} />}
       {aba === "planejar" && !noAno && <Planejar {...comum} pessoas={nomes} abrirRegra={() => setAjustarRegra(true)} />}
 
-      {alvo && <Lancar fin={fin} i={i} alvo={alvo} pessoas={nomes} onFechar={() => setAlvo(null)} />}
+      {alvo?.tipo === "lista" && <ColarLista fin={fin} i={i} idxHoje={idxHoje} alvo={alvo} pessoas={nomes} onFechar={() => setAlvo(null)} />}
+      {alvo && alvo.tipo !== "lista" && <Lancar fin={fin} i={i} alvo={alvo} pessoas={nomes} onFechar={() => setAlvo(null)} />}
       {ajustarRegra && <AjustarRegra fin={fin} renda={m.renda} onFechar={() => setAjustarRegra(false)} />}
     </div>
   );
