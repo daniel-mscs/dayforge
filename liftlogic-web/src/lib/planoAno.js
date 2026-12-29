@@ -109,6 +109,32 @@ export function anoInicial(idxHoje) {
   return mes >= 10 ? ano + 1 : ano;
 }
 
+// ── Metas com mês pra chegar ─────────────────────────────────────────
+// Quanto guardar por mês, do mês que vem até o mês anterior ao da meta (o
+// dinheiro tem que estar pronto quando o mês dela começar).
+export function ritmoMeta(meta, prazo, idxHoje) {
+  const falta = r2(Math.max(0, (Number(meta.valor_meta) || 0) - (Number(meta.valor_atual) || 0)));
+  if (!prazo || !falta) return null;
+  if (prazo < idxHoje) return { falta, venceu: true };
+  const de = Math.min(idxHoje + 1, Math.max(idxHoje, prazo - 1));
+  const ate = Math.max(de, prazo - 1);
+  const meses = ate - de + 1;
+  // Arredonda pra cima pra não faltar centavo no fim
+  return { falta, de, ate, meses, porMes: Math.ceil(r2((falta / meses) * 100)) / 100 };
+}
+
+// Coloca o ritmo da meta no plano, sem mexer nos meses que já passaram
+export function metaNoPlano(plano, meta, ritmo, ano) {
+  const id = `meta-${meta.id}`;
+  const antiga = plano.linhas.find((l) => l.id === id);
+  const valores = DOZE.map((m) => {
+    const i = idxMes(ano, m);
+    if (i < ritmo.de) return antiga?.valores[m] || 0;
+    return i <= ritmo.ate ? ritmo.porMes : 0;
+  });
+  return { ...plano, linhas: [...plano.linhas.filter((l) => l.id !== id), { id, tipo: "futuro", nome: meta.nome, valores }] };
+}
+
 // ── Salário, férias e 13º de quem é CLT ──────────────────────────────
 // Estimativa em cima do líquido que a pessoa informa, sem tabela de INSS/IR
 // (muda todo ano). Com o bruto fica mais perto: a 1ª parcela do 13º e os dias

@@ -159,7 +159,7 @@ export function useFinancas(user) {
     if (falhou(error)) return false;
     const ids = new Set(data.map((x) => x.id));
     setD((p) => ({ ...p, [k]: [...ler(k, data), ...p[k].filter((x) => !ids.has(x.id))] }));
-    return true;
+    return data;
   };
 
   const atualizar = async (k, id, campos) => {
@@ -258,12 +258,25 @@ export function useFinancas(user) {
     gravarLocal(chaveRegra, nova);
     return true;
   };
+  const planosRef = useRef(planos);
+  useEffect(() => {
+    planosRef.current = planos;
+  }, [planos]);
   const salvarPlano = async (ano, plano) => {
-    const novos = { ...planos, [ano]: plano };
+    const atual = planosRef.current;
+    const novos = { ...atual, [ano]: typeof plano === "function" ? plano(atual[ano] || { saldo: 0, linhas: [] }) : plano };
     if (colunas && !(await gravarConfig({ regra: { ...regra, planos: novos } }))) return false;
+    planosRef.current = novos;
     setPlanos(novos);
     gravarLocal(chavePlanos, novos);
     return true;
+  };
+
+  // Mês de cada meta: { [id da meta]: idxMes }, junto da regra na conta
+  const salvarPrazo = async (id, prazo) => {
+    if ((regra.prazos?.[id] || null) === (prazo || null)) return true;
+    const { [id]: _antigo, ...prazos } = regra.prazos || {};
+    return salvarRegra({ ...regra, prazos: prazo ? { ...prazos, [id]: prazo } : prazos });
   };
 
   // ── Reembolsos: dinheiro que alguém devolveu entra no saldo, mas não é renda
@@ -333,7 +346,7 @@ export function useFinancas(user) {
   return {
     d, config, regra, planos, estado, atualizado, colunas, carregar,
     inserir, atualizar, atualizarCompra, atualizarCompras, apagar,
-    salvarLimite, salvarSaldo, salvarMetaInvest, salvarRegra, salvarPlano,
+    salvarLimite, salvarSaldo, salvarMetaInvest, salvarRegra, salvarPlano, salvarPrazo,
     somarReembolso, acharReembolso, tirarReembolso, aplicarRecorrentes, pularRecorrente,
   };
 }

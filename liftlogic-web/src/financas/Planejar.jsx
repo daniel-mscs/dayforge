@@ -5,11 +5,12 @@ import { askConfirm } from "../lib/confirm";
 import { useTravado } from "../lib/useTravado";
 import {
   CATEGORIAS, CORES_CATEGORIA, GRUPOS, INVEST_TIPOS, REGRAS_PRONTAS, contaPaga, dataBR, dataLocal, deIdx, fmtBRL, grupoDaCategoria,
-  idxMes, limparPessoa, nomeMes, num, paraCampo, r2, soma,
+  idxMes, limparPessoa, mesCurto, nomeMes, num, paraCampo, r2, soma,
 } from "../lib/financas";
+import { metaNoPlano, ritmoMeta } from "../lib/planoAno";
 import { Barra, Bloco, Botao, Campo, Chips, COR, Folha, Linha, Marcar, Par, Ponto, QuemE, Valor, Vazio } from "./ui";
 
-export default function Planejar({ fin, m, i, pessoas, lancar, editar, abrirRegra }) {
+export default function Planejar({ fin, m, i, idxHoje, pessoas, lancar, editar, abrirRegra }) {
   const { d } = fin;
   const [pagar, setPagar] = useState(null);
   const [limite, setLimite] = useState(null);
@@ -17,6 +18,9 @@ export default function Planejar({ fin, m, i, pessoas, lancar, editar, abrirRegr
   const [meta, setMeta] = useState(null);
   const [guardar, setGuardar] = useState(null);
   const [clonar, setClonar] = useState(false);
+  const ritmoNovo = meta && ritmoMeta({ valor_meta: num(meta.valor), valor_atual: d.metas.find((x) => x.id === meta.id)?.valor_atual }, meta.prazo, idxHoje);
+  const opcoesPrazo = Array.from({ length: 60 }, (_, k) => idxHoje + 1 + k);
+  if (meta?.prazo && !opcoesPrazo.includes(meta.prazo)) opcoesPrazo.unshift(meta.prazo);
   const pagas = m.contas.filter(contaPaga);
   const planejadoPagas = soma(pagas, (c) => c.planejado);
   const pagoTotal = soma(pagas, (c) => c.valor_pago);
@@ -36,7 +40,16 @@ export default function Planejar({ fin, m, i, pessoas, lancar, editar, abrirRegr
   const [salvarMeta] = useTravado(async () => {
     if (!meta.nome.trim() || num(meta.valor) <= 0) return toast("Preencha nome e valor da meta!", "error");
     const campos = { nome: meta.nome.trim(), valor_meta: num(meta.valor), pessoa: meta.pessoa };
-    if (await (meta.id ? fin.atualizar("metas", meta.id, campos) : fin.inserir("metas", [campos]))) setMeta(null);
+    const ok = await (meta.id ? fin.atualizar("metas", meta.id, campos) : fin.inserir("metas", [campos]));
+    if (!ok) return;
+    if (await fin.salvarPrazo(meta.id || ok[0].id, meta.prazo)) return setMeta(null);
+    setMeta({ ...meta, id: meta.id || ok[0].id }); // a meta entrou, só o mês falhou
+  });
+  const [porNoPlano, pondo] = useTravado(async (x, ritmo) => {
+    const anos = [...new Set([deIdx(ritmo.de).ano, deIdx(ritmo.ate).ano])];
+    for (let ano = anos[0]; ano <= anos.at(-1); ano++)
+      if (!(await fin.salvarPlano(ano, (p) => metaNoPlano(p, x, ritmo, ano)))) return;
+    toast(`${fmtBRL(ritmo.porMes)} por mês no plano do ano.`, "success");
   });
   const [salvarGuardado] = useTravado(async () => {
     const v = num(guardar.valor) * (guardar.tirar ? -1 : 1);
@@ -135,20 +148,31 @@ export default function Planejar({ fin, m, i, pessoas, lancar, editar, abrirRegr
         ))}
       </Bloco>
 
-      <Bloco titulo="Metas" acao={<Botao pequeno tipo="leve" onClick={() => setMeta({ nome: "", valor: "", pessoa: "eu" })}>+ Meta</Botao>}>
+      <Bloco titulo="Metas" acao={<Botao pequeno tipo="leve" onClick={() => setMeta({ nome: "", valor: "", pessoa: "eu", prazo: null })}>+ Meta</Botao>}>
         {d.metas.length === 0 && <Vazio>Reserva de emergência, moto, viagem. As metas não zeram na virada do mês.</Vazio>}
         {d.metas.map((x) => {
+          const prazo = fin.regra.prazos?.[x.id];
+          const ritmo = ritmoMeta(x, prazo, idxHoje);
           const pc = Number(x.valor_meta) > 0 ? Math.round((Number(x.valor_atual || 0) / Number(x.valor_meta)) * 100) : 0;
           return (
             <div key={x.id} style={{ borderTop: "1px solid #ffffff0a", padding: "11px 0" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                <button type="button" onClick={() => setMeta({ id: x.id, nome: x.nome, valor: paraCampo(x.valor_meta), pessoa: x.pessoa || "eu" })} style={{ background: "none", border: "none", padding: 0, color: COR.txt, fontSize: 14, fontWeight: 600, textAlign: "left", cursor: "pointer", display: "flex", gap: 8, alignItems: "center", minHeight: 36 }}>
+                <button type="button" onClick={() => setMeta({ id: x.id, nome: x.nome, valor: paraCampo(x.valor_meta), pessoa: x.pessoa || "eu", prazo: prazo || null })} style={{ background: "none", border: "none", padding: 0, color: COR.txt, fontSize: 14, fontWeight: 600, textAlign: "left", cursor: "pointer", display: "flex", gap: 8, alignItems: "center", minHeight: 36 }}>
                   <Target size={15} color="#34d399" /> {x.nome}{x.pessoa === "jose" && " (José)"}
                 </button>
                 <Botao pequeno tipo="leve" cor="#10b981" onClick={() => setGuardar({ meta: x, valor: "", tirar: false })}>Guardar</Botao>
               </div>
               <div style={{ margin: "6px 0" }}><Barra altura={8} total={100} partes={[{ v: Math.min(100, pc), cor: "#0d9f6e", nome: x.nome }]} /></div>
-              <div style={{ fontSize: 12, color: COR.sub }}>{fmtBRL(x.valor_atual)} de {fmtBRL(x.valor_meta)} · {pc}%</div>
+              <div style={{ fontSize: 12, color: COR.sub }}>{fmtBRL(x.valor_atual)} de {fmtBRL(x.valor_meta)} · {pc}%{prazo ? ` · pra ${nomeMes(prazo)}` : ""}</div>
+              {ritmo?.venceu && <div style={{ fontSize: 13, color: COR.aviso, marginTop: 6 }}>⚠ O mês passou e faltam {fmtBRL(ritmo.falta)}. Toque na meta pra mudar.</div>}
+              {ritmo?.porMes > 0 && (
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, marginTop: 6 }}>
+                  <span style={{ fontSize: 13, color: COR.txt2, lineHeight: 1.45 }}>
+                    Guarde <b style={{ color: "#34d399" }}>{fmtBRL(ritmo.porMes)}</b> {ritmo.meses > 1 ? `por mês, de ${mesCurto(ritmo.de)} a ${mesCurto(ritmo.ate)}` : `em ${mesCurto(ritmo.de)}`}
+                  </span>
+                  <Botao pequeno tipo="leve" disabled={pondo || fin.atualizado === "nao"} onClick={() => porNoPlano(x, ritmo)}>Pôr no plano</Botao>
+                </div>
+              )}
             </div>
           );
         })}
@@ -194,6 +218,12 @@ export default function Planejar({ fin, m, i, pessoas, lancar, editar, abrirRegr
         >
           <Valor grande value={meta.valor} onChange={(v) => setMeta({ ...meta, valor: v })} />
           <Campo nome="Pra quê"><input placeholder="Ex: Reserva de emergência" value={meta.nome} onChange={(e) => setMeta({ ...meta, nome: e.target.value })} /></Campo>
+          <Campo nome="Pra quando (opcional)" dica={ritmoNovo?.porMes > 0 ? `Guarde ${fmtBRL(ritmoNovo.porMes)} por mês, de ${mesCurto(ritmoNovo.de)} a ${mesCurto(ritmoNovo.ate)}.` : "Com o mês, eu calculo quanto guardar por mês."}>
+            <select aria-label="Pra quando" value={meta.prazo || ""} onChange={(e) => setMeta({ ...meta, prazo: Number(e.target.value) || null })}>
+              <option value="">Sem data</option>
+              {opcoesPrazo.map((k) => <option key={k} value={k}>{nomeMes(k)}</option>)}
+            </select>
+          </Campo>
           <Campo nome="De quem"><Chips opcoes={[{ id: "eu", nome: "Minha" }, { id: "jose", nome: "Do José" }]} valor={meta.pessoa} onChange={(p) => setMeta({ ...meta, pessoa: p })} /></Campo>
         </Folha>
       )}

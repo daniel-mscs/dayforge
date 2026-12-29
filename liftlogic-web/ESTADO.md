@@ -62,6 +62,7 @@ Rodar o gradlew com `bash`, sem `chmod`, pra não mudar o modo do arquivo no git
 - Pagamento de fatura é reconhecido pelo nome (`pagamentoDeFatura`), pra não contar as compras e a fatura duas vezes.
 - `Reembolso · Fulano` é entrada que soma no saldo, mas não na renda. Só entra se a pessoa marcar "Somar no meu saldo" ao dar baixa (vem desmarcado).
 - Plano do ano (Planejar › O ano inteiro): contas em `src/lib/planoAno.js`, guardado em `financeiro_config.regra.planos` e no aparelho. Sem o SQL fica só no aparelho e sobe sozinho depois. É projeção: não cria lançamento. Férias e 13º (`calcularCLT`) são estimativa sobre o líquido, sem tabela de INSS/IR.
+- Meta com mês: o prazo fica em `financeiro_config.regra.prazos` (id da meta → idxMes). `ritmoMeta` divide o que falta do mês que vem até o anterior ao da meta.
 - Recorrentes só entram no mês atual e no próximo, nunca em mês passado.
 
 Último APK: **DayForge v17** (debug), com tudo acima.
