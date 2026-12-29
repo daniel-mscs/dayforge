@@ -55,6 +55,7 @@ export default function PlanoAno({ fin, idxHoje }) {
 
   const sel = mesSel ?? c.apertado.m;
   const x = c.meses[sel];
+  const antes = r2(x.acumulado - x.sobra); // o que já tinha quando o mês começou
   const maior = Math.max(1, ...c.meses.map((q) => Math.abs(q.sobra)));
   const temNegativo = c.vermelhos.length > 0;
   const seta = { width: 44, height: 44, background: "none", border: "none", color: "#a5b4fc", display: "grid", placeItems: "center", cursor: "pointer" };
@@ -144,15 +145,21 @@ export default function PlanoAno({ fin, idxHoje }) {
           ) : null}
           <div style={{ marginTop: 12, borderTop: "1px solid #ffffff10", paddingTop: 10 }}>
             <div style={{ fontSize: 14, fontWeight: 700, color: COR.txt }}>{MESES[sel]}{mesSel === null && " (o mês mais apertado)"}</div>
+            <Par nome={sel === 0 ? "Já tinha no começo do ano" : `Veio de ${MESES[sel - 1]}`} valor={fmtBRL(antes)} cor={antes < 0 ? COR.ruim : undefined} />
             {TIPOS_PLANO.map((t) => (
               <React.Fragment key={t.id}>
                 <Par nome={<><Ponto cor={t.cor} /> {t.titulo}</>} valor={`${t.id === "entra" ? "" : "− "}${fmtBRL(x[t.id])}`} />
                 {/* O que só acontece em alguns meses é o que explica o mês diferente */}
-                {plano.linhas.filter((l) => l.tipo === t.id && l.valores[sel] > 0 && l.valores.some((v) => !v)).map((l) => (
+                {plano.linhas.filter((l) => l.tipo === t.id && l.valores[sel] > 0 && (t.id === "entra" || l.valores.some((v) => !v))).map((l) => (
                   <div key={l.id} style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 12, color: COR.sub, padding: "0 0 4px 17px" }}>
                     <span>{l.nome}</span><span>{fmtBRL(l.valores[sel])}</span>
                   </div>
                 ))}
+                {t.id === "entra" && antes > 0 && x.entra > 0 && (
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 12, fontWeight: 700, color: COR.txt2, padding: "0 0 6px 17px" }}>
+                    <span>Total pra usar no mês, com o que já tinha</span><span>{fmtBRL(antes + x.entra)}</span>
+                  </div>
+                )}
               </React.Fragment>
             ))}
             <Par forte nome={x.sobra < 0 ? "Falta no mês" : "Sobra no mês"} valor={fmtBRL(Math.abs(x.sobra))} cor={x.sobra < 0 ? COR.ruim : "#34d399"} />
