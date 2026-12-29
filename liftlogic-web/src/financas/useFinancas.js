@@ -7,6 +7,7 @@ import {
   REGRA_PADRAO, idxMes, deIdx, lerCartao, lerRecorrente, camposPessoa, dataLocal, r2,
   PREFIXO_REEMBOLSO, idxDaData, chavePessoa,
 } from "../lib/financas";
+import { ehAssinatura, jaNoMes } from "../lib/assinaturas";
 
 const TABELAS = {
   gastos: "financeiro_gastos",
@@ -272,12 +273,17 @@ export function useFinancas(user) {
     return true;
   };
 
-  // Mês de cada meta: { [id da meta]: idxMes }, junto da regra na conta
-  const salvarPrazo = async (id, prazo) => {
-    if ((regra.prazos?.[id] || null) === (prazo || null)) return true;
-    const { [id]: _antigo, ...prazos } = regra.prazos || {};
-    return salvarRegra({ ...regra, prazos: prazo ? { ...prazos, [id]: prazo } : prazos });
+  // Guardados junto da regra na conta: mês de cada meta (`prazos`) e dia de
+  // cobrança de cada assinatura (`dias`), pelo id
+  const salvarNaRegra = async (grupo, id, valor) => {
+    if ((regra[grupo]?.[id] || null) === (valor || null)) return true;
+    const { [id]: _antigo, ...resto } = regra[grupo] || {};
+    return salvarRegra({ ...regra, [grupo]: valor ? { ...resto, [id]: valor } : resto });
   };
+  const salvarPrazo = (id, prazo) => salvarNaRegra("prazos", id, prazo);
+  const salvarDia = (id, dia) => salvarNaRegra("dias", id, dia);
+  // Pra não sugerir de novo uma assinatura que a pessoa cancelou
+  const marcarCancelada = (nome) => salvarNaRegra("canceladas", chavePessoa(nome), true);
 
   // ── Reembolsos: dinheiro que alguém devolveu entra no saldo, mas não é renda
   const somarReembolso = (pessoa, valor, data) => {
@@ -316,6 +322,7 @@ export function useFinancas(user) {
         (r) =>
           DESTINO[r.tipo || "gasto"] === k &&
           !ja.has(nomeRec(r)) &&
+          !jaNoMes(d, r, i) &&
           !pulos.has(`${i}|${k}|${nomeRec(r)}`),
       );
       if (!faltam.length) continue;
@@ -338,15 +345,16 @@ export function useFinancas(user) {
   // Apagou ou renomeou um lançamento que veio de recorrente: não recria no mês
   const pularRecorrente = (k, x) => {
     const nome = nomeDe(k, x);
-    if (!d.recorrentes.some((r) => DESTINO[r.tipo || "gasto"] === k && nomeRec(r) === nome)) return;
+    const rec = d.recorrentes.find((r) => nomeRec(r) === nome && (DESTINO[r.tipo || "gasto"] === k || (ehAssinatura(r) && (k === "gastos" || k === "cartao"))));
+    if (!rec) return;
     const lista = lerLocal(chavePulos, []);
-    gravarLocal(chavePulos, [...lista.slice(-200), `${idxMes(x.ano, x.mes)}|${k}|${nome}`]);
+    gravarLocal(chavePulos, [...lista.slice(-200), `${idxMes(x.ano, x.mes)}|${DESTINO[rec.tipo || "gasto"]}|${nome}`]);
   };
 
   return {
     d, config, regra, planos, estado, atualizado, colunas, carregar,
     inserir, atualizar, atualizarCompra, atualizarCompras, apagar,
-    salvarLimite, salvarSaldo, salvarMetaInvest, salvarRegra, salvarPlano, salvarPrazo,
+    salvarLimite, salvarSaldo, salvarMetaInvest, salvarRegra, salvarPlano, salvarPrazo, salvarDia, marcarCancelada,
     somarReembolso, acharReembolso, tirarReembolso, aplicarRecorrentes, pularRecorrente,
   };
 }

@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, CreditCard, House, List, ListChecks, Plus, TrendingUp, Users, Wallet } from "lucide-react";
+import { ChevronLeft, ChevronRight, CreditCard, House, List, ListChecks, Plus, Repeat, TrendingUp, Users, Wallet } from "lucide-react";
 import { agendarNotificacaoContasPendentes } from "./lib/notifications";
 import { calcularMes, dataLocal, idxDaData, itensDePessoas, nomeMes, resumoPessoas } from "./lib/financas";
 import { useFinancas } from "./financas/useFinancas";
@@ -11,6 +11,7 @@ import Extrato from "./financas/Extrato";
 import CartaoAba from "./financas/CartaoAba";
 import Pessoas from "./financas/Pessoas";
 import Investir from "./financas/Investir";
+import Assinaturas from "./financas/Assinaturas";
 import Planejar, { AjustarRegra } from "./financas/Planejar";
 import PlanoAno from "./financas/PlanoAno";
 
@@ -19,6 +20,7 @@ const ABAS = [
   { id: "extrato", nome: "Extrato", icone: List },
   { id: "cartao", nome: "Cartão", icone: CreditCard },
   { id: "pessoas", nome: "Pessoas", icone: Users },
+  { id: "assinaturas", nome: "Assinaturas", icone: Repeat },
   { id: "investir", nome: "Investir", icone: TrendingUp },
   { id: "planejar", nome: "Planejar", icone: ListChecks },
 ];
@@ -100,11 +102,11 @@ export default function SmartPocket({ user }) {
         </div>
       )}
 
-      <nav aria-label="Seções de Finanças" style={{ display: "grid", gridTemplateColumns: "repeat(6, 1fr)", gap: 2, background: "#141924", border: "1px solid #ffffff10", borderRadius: 14, padding: 4 }}>
+      <nav aria-label="Seções de Finanças" style={{ display: "flex", gap: 1, background: "#141924", border: "1px solid #ffffff10", borderRadius: 14, padding: 4 }}>
         {ABAS.map((a) => {
           const on = aba === a.id;
           return (
-            <button key={a.id} type="button" aria-current={on ? "page" : undefined} onClick={() => irPara(a.id)} style={{ minWidth: 0, minHeight: 52, border: "none", borderRadius: 10, background: on ? "#6366f1" : "transparent", color: on ? "#fff" : COR.sub, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4, fontSize: 11, fontWeight: 700, cursor: "pointer", padding: 0 }}>
+            <button key={a.id} type="button" aria-current={on ? "page" : undefined} onClick={() => irPara(a.id)} style={{ flex: "1 1 auto", minWidth: 0, minHeight: 52, border: "none", borderRadius: 10, background: on ? "#6366f1" : "transparent", color: on ? "#fff" : COR.sub, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4, fontSize: "clamp(9.5px, 2.9vw, 11px)", letterSpacing: "-0.02em", fontWeight: 700, cursor: "pointer", padding: 0 }}>
               <a.icone size={18} />
               {a.nome}
             </button>
@@ -112,7 +114,7 @@ export default function SmartPocket({ user }) {
         })}
       </nav>
 
-      {!noAno && <Botao onClick={() => setAlvo({ tipo: { cartao: "cartao", pessoas: "divida", investir: "investimento", planejar: "conta" }[aba] || "gasto" })}>
+      {!noAno && aba !== "assinaturas" && <Botao onClick={() => setAlvo({ tipo: { cartao: "cartao", pessoas: "divida", investir: "investimento", planejar: "conta" }[aba] || "gasto" })}>
         <Plus size={18} /> Lançar
       </Botao>}
 
@@ -121,6 +123,7 @@ export default function SmartPocket({ user }) {
       {aba === "cartao" && <CartaoAba {...comum} key={i} qual={qualCartao} setQual={setQualCartao} setI={setI} pessoas={nomes} />}
       {aba === "pessoas" && <Pessoas {...comum} pessoas={pessoas} />}
       {aba === "investir" && <Investir {...comum} user={user} />}
+      {aba === "assinaturas" && <Assinaturas {...comum} />}
       {aba === "planejar" && (
         <Chips opcoes={[{ id: false, nome: "O mês" }, { id: true, nome: "O ano inteiro" }]} valor={planejarAno} onChange={setPlanejarAno} />
       )}

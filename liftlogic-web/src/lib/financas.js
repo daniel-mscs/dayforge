@@ -191,7 +191,7 @@ const PISTAS = [
   ["Transporte", /\b(uber|99|gasolina|combustivel|etanol|posto|onibus|metro|moto|carro|ipva|estacionamento|pedagio|oficina|pneu)\b/],
   ["Saúde", /\b(farmacia|remedio|medico|dentista|consulta|exame|academia|plano de saude|creatina|whey|suplemento|psicologo)\b/],
   ["Educação", /\b(faculdade|curso|escola|livro|mensalidade|ingles|udemy|alura)\b/],
-  ["Assinaturas", /\b(netflix|spotify|prime|disney|hbo|max|youtube|icloud|google one|chatgpt|claude|assinatura|globoplay|deezer)\b/],
+  ["Assinaturas", /\b(netflix|spotify|prime|disney|hbo|max|youtube|yt premium|icloud|google ?one|chatgpt|claude|crunch?y?roll|eleven ?labs|canva|assinatura|globoplay|deezer)\b/],
   ["Alimentação", /\b(mercado|supermercado|ifood|lanche|pizza|padaria|restaurante|almoco|janta|jantar|acai|hamburguer|acougue|feira|comida|cafe|marmita)\b/],
   ["Lazer", /\b(cinema|bar|cerveja|show|viagem|hotel|jogo|steam|festa|balada|ingresso|passeio)\b/],
   ["Compras", /\b(shopee|amazon|mercado livre|shein|aliexpress|magalu|roupa|tenis|camisa|geladeira|tv|presente)\b/],
