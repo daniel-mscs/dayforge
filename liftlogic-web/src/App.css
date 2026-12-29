@@ -2900,7 +2900,7 @@ input::-webkit-inner-spin-button {
 
 .home-cards-row {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px;
 }
 
@@ -3482,8 +3482,20 @@ input::-webkit-inner-spin-button {
 
 .passos-equiv {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
+}
+@media (max-width: 350px) {
+  .passos-equiv-item {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 8px;
+  }
+  .home-mini-label {
+    letter-spacing: 0;
+    overflow-wrap: anywhere;
+  }
 }
 .passos-equiv-item {
   background: #ffffff08;

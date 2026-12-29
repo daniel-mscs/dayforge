@@ -959,6 +959,9 @@ function Treino({ logout, user, abrirPerfil, onAbrirPerfilConcluido }) {
       .single();
     if (error && error.code !== "PGRST116")
       console.error("Erro perfil:", error.message);
+    // Sem internet não é "sem perfil": abrir o formulário vazio faria a pessoa
+    // salvar por cima do perfil dela
+    if (error && error.code !== "PGRST116") return;
     if (data) {
       setConta({
         tipo_conta: data.tipo_conta || "aluno",
@@ -984,6 +987,7 @@ function Treino({ logout, user, abrirPerfil, onAbrirPerfilConcluido }) {
         sexo: data.sexo || "M",
         data_nascimento: data.data_nascimento || "",
         sobre_mim: data.sobre_mim || "",
+        objetivo: data.objetivo || "manter",
       };
       setPerfil(p);
       setPerfilOriginal(p);
