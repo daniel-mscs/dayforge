@@ -82,7 +82,7 @@ export function Chips({ opcoes, valor, onChange, rolar, style }) {
             aria-pressed={on}
             onClick={() => onChange(o.id)}
             style={{
-              flexShrink: 0, display: "inline-flex", alignItems: "center", gap: 6,
+              flexShrink: 0, display: "inline-flex", alignItems: "center", justifyContent: "center", gap: 6,
               minHeight: 36, padding: "0 12px", borderRadius: 99, fontSize: 12, fontWeight: 700,
               background: on ? "#6366f1" : COR.campo, color: on ? "#fff" : COR.txt2,
               border: `1px solid ${on ? "#818cf8" : COR.borda}`, cursor: "pointer",

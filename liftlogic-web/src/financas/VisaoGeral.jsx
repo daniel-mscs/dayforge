@@ -4,14 +4,16 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { toast } from "../lib/toast";
 import { useTravado } from "../lib/useTravado";
 import {
-  CORES_CATEGORIA, GRUPOS, SEM_DETALHE, calcularMes, dataBR, deIdx, diaFechamentoDe, fmtBRL, mesCurto, nomeMes, num, paraCampo, r2, soma,
+  CORES_CATEGORIA, GRUPOS, SEM_DETALHE, calcularMes, dataBR, deIdx, diaFechamentoDe, fmtBRL, idxMes, mesCurto, MESES, nomeMes, num, paraCampo, r2, soma,
 } from "../lib/financas";
+import { cartoesDoMes } from "../lib/adiantar";
+import MesNaFolha from "./MesNaFolha";
 import Repetidos from "./Repetidos";
-import { Barra, Bloco, Botao, Campo, COR, Folha, Linha, Par, Ponto, Vazio } from "./ui";
+import { Barra, Bloco, Botao, Campo, Chips, COR, Folha, Linha, Par, Ponto, Vazio } from "./ui";
 
 const TIPO_NOME = { gasto: "Gasto", conta: "Conta", cartao: "Cartão" };
 
-export default function VisaoGeral({ fin, m, i, idxHoje, pessoas, irPara, editar, abrirRegra }) {
+export default function VisaoGeral({ fin, m, i, idxHoje, pessoas, irPara, setI, lancar, editar, abrirRegra }) {
   const { d, regra } = fin;
   const [detalhe, setDetalhe] = useState(null); // { titulo, filtro, categoria? }
   const [acerto, setAcerto] = useState(null);
@@ -30,6 +32,7 @@ export default function VisaoGeral({ fin, m, i, idxHoje, pessoas, irPara, editar
   const { ano, mes } = deIdx(i);
   const diasNoMes = new Date(ano, mes + 1, 0).getDate();
   const diasRestantes = diasNoMes - hoje.getDate() + 1;
+  const totalCartao = soma(cartoesDoMes(m), (c) => c.valor);
   const receberAgora = soma(pessoas, (p) => p.agora);
 
   const avisos = [];
@@ -92,10 +95,16 @@ export default function VisaoGeral({ fin, m, i, idxHoje, pessoas, irPara, editar
 
   return (
     <>
+      {/* Os meses do ano, como abas de planilha */}
+      <Chips
+        style={{ display: "grid", gridTemplateColumns: "repeat(6, minmax(0, 1fr))" }} valor={i} onChange={setI}
+        opcoes={MESES.map((n, k) => ({ id: idxMes(ano, k), nome: n.slice(0, 3) }))}
+      />
+
       {/* Onde estou */}
       <Bloco style={{ borderColor: m.livre >= 0 ? "#10b98155" : "#ef444466", padding: 20 }}>
         <div style={{ fontSize: 13, color: COR.sub }}>
-          {i < idxHoje ? `Como ${nomeMes(i)} fechou` : `Livre até o fim de ${nomeMes(i)}`}
+          {i < idxHoje ? `Como ${nomeMes(i)} fechou` : `Sobra em ${nomeMes(i)}`}
         </div>
         <div style={{ fontSize: 36, fontWeight: 800, letterSpacing: "-0.02em", color: m.livre >= 0 ? COR.txt : COR.ruim, marginTop: 4 }}>
           {fmtBRL(m.livre)}
@@ -110,11 +119,11 @@ export default function VisaoGeral({ fin, m, i, idxHoje, pessoas, irPara, editar
         <div style={{ marginTop: 12, borderTop: "1px solid #ffffff10", paddingTop: 6 }}>
           <Par nome="Já tinha antes" valor={fmtBRL(m.trazido)} />
           <Par nome="Entrou" valor={`+ ${fmtBRL(m.totalEntradas)}`} onClick={() => irPara("entradas")} />
-          <Par nome="Já saiu (gastos, contas pagas e aportes)" valor={`− ${fmtBRL(m.saiu)}`} onClick={() => irPara("gastos")} />
-          <Par forte nome={<b style={{ color: COR.txt }}>Na conta agora (estimado)</b>} valor={fmtBRL(m.naConta)} />
-          <Par nome="Contas que falta pagar" valor={`− ${fmtBRL(m.totalPendente)}`} onClick={() => irPara("contas")} />
-          <Par nome="Fatura do cartão que falta pagar" valor={`− ${fmtBRL(m.faltaFatura)}`} onClick={() => irPara("cartao")} />
-          <Par forte nome={<b style={{ color: COR.txt }}>{m.livre >= 0 ? "Sobra" : "Falta"}</b>} valor={fmtBRL(m.livre)} />
+          <Par nome="Cartão" valor={`− ${fmtBRL(totalCartao)}`} />
+          <Par nome="Contas e gastos" valor={`− ${fmtBRL(r2(m.saiu + m.aindaSai - totalCartao - m.totalInvest))}`} />
+          {m.totalInvest > 0 && <Par nome="Investi" valor={`− ${fmtBRL(m.totalInvest)}`} onClick={() => irPara("investir")} />}
+          <Par forte nome={<b style={{ color: COR.txt }}>{m.livre >= 0 ? "Sobra" : "Falta"}</b>} valor={fmtBRL(m.livre)} cor={m.livre >= 0 ? "#34d399" : COR.ruim} />
+          {ehAtual && <Par nome="Na conta agora (estimado)" valor={fmtBRL(m.naConta)} />}
         </div>
         {ehAtual && receberAgora > 0 && (
           <div style={{ fontSize: 12, color: COR.sub, marginTop: 4 }}>
@@ -126,6 +135,13 @@ export default function VisaoGeral({ fin, m, i, idxHoje, pessoas, irPara, editar
         </div>
       </Bloco>
 
+      <MesNaFolha fin={fin} m={m} i={i} lancar={lancar} editar={editar} />
+
+      <Repetidos fin={fin} />
+
+      <Botao tipo="leve" aria-expanded={mais} onClick={() => setMais((v) => !v)}>{mais ? "Ver menos" : "Ver avisos, categorias, regra e gráfico"}</Botao>
+
+      {mais && <>
       {avisos.length > 0 && (
         <Bloco titulo="Precisa de você">
           {avisos.map((a, k) => (
@@ -134,11 +150,6 @@ export default function VisaoGeral({ fin, m, i, idxHoje, pessoas, irPara, editar
         </Bloco>
       )}
 
-      <Repetidos fin={fin} />
-
-      <Botao tipo="leve" aria-expanded={mais} onClick={() => setMais((v) => !v)}>{mais ? "Ver menos" : "Ver pra onde foi, regra e gráfico"}</Botao>
-
-      {mais && <>
       {/* Pra onde foi */}
       <Bloco
         titulo="Pra onde foi seu dinheiro"

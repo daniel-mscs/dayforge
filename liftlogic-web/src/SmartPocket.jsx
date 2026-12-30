@@ -127,7 +127,7 @@ export default function SmartPocket({ user }) {
         </Botao>
       </div>
 
-      {aba === "inicio" && <VisaoGeral {...comum} pessoas={pessoas} irPara={irPara} abrirRegra={() => setAjustarRegra(true)} />}
+      {aba === "inicio" && <VisaoGeral {...comum} setI={setI} pessoas={pessoas} irPara={irPara} abrirRegra={() => setAjustarRegra(true)} />}
       {achando && <Extrato key="tudo" {...comum} />}
       {aba === "gastos" && <Extrato key="gastos" so="gasto" {...comum} />}
       {aba === "gastos" && <Planejar {...comum} mostra="limites" pessoas={nomes} />}
