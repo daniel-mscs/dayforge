@@ -3,9 +3,10 @@ import { Repeat, Trash2 } from "lucide-react";
 import { toast } from "../lib/toast";
 import { askConfirm } from "../lib/confirm";
 import { useTravado } from "../lib/useTravado";
-import { acharAssinaturas, agendaAssinaturas, futurosDe, resumoAssinaturas } from "../lib/assinaturas";
+import { acharAssinaturas, agendaAssinaturas, futurosDe, lancamentosDe, resumoAssinaturas } from "../lib/assinaturas";
 import { dataLocal, deIdx, fmtBRL, idxMes, mesCurto, nomeMes, num, paraCampo, soma } from "../lib/financas";
-import { Bloco, Botao, Campo, Chips, COR, Folha, Linha, Valor, Vazio } from "./ui";
+import { apagarLancamentos } from "./apagar";
+import { Bloco, Botao, Campo, Chips, COR, Folha, Linha, Lixeira, Valor, Vazio } from "./ui";
 
 const FORA = "fora"; // Pix, débito ou boleto: entra como gasto
 const COR_ASS = "#818cf8";
@@ -13,6 +14,7 @@ const COR_ASS = "#818cf8";
 export default function Assinaturas({ fin, m, idxHoje }) {
   const { d } = fin;
   const [alvo, setAlvo] = useState(null);
+  const [tirar, setTirar] = useState(null); // nome da achada que vai sair
   const { lista, mes, ano, pct } = resumoAssinaturas(d.recorrentes, m.renda);
   const achadas = acharAssinaturas(d, idxHoje, fin.regra.canceladas);
   const nomeCartao = (r) => d.cartoes.find((c) => c.id === r.cartao_id)?.nome || "Cartão";
@@ -36,12 +38,13 @@ export default function Assinaturas({ fin, m, idxHoje }) {
       </Bloco>
 
       {achadas.length > 0 && (
-        <Bloco titulo="Achei nos seus lançamentos" dica="Já estão lançadas no mês. Adicionar aqui não lança de novo.">
+        <Bloco titulo="Achei nos seus lançamentos" dica="Adicionar não lança de novo. Na lixeira você apaga ou tira daqui.">
           {achadas.map((a) => (
             <div key={a.nome} style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 52, borderTop: "1px solid #ffffff0a" }}>
               <span style={{ flex: 1, minWidth: 0, fontSize: 14, fontWeight: 600, color: COR.txt }}>{a.nome}</span>
               <span style={{ fontSize: 14, fontWeight: 700, color: COR.txt }}>{fmtBRL(a.valor)}</span>
               <Botao pequeno tipo="leve" aria-label={`Adicionar ${a.nome}`} disabled={juntando} onClick={() => juntar([a])}>Adicionar</Botao>
+              <Lixeira nome={a.nome} onClick={() => setTirar(a.nome)} />
             </div>
           ))}
           {achadas.length > 1 && <Botao style={{ width: "100%", marginTop: 10 }} disabled={juntando} onClick={() => juntar(achadas)}>Adicionar as {achadas.length} · {fmtBRL(soma(achadas, (a) => a.valor))}</Botao>}
@@ -61,12 +64,12 @@ export default function Assinaturas({ fin, m, idxHoje }) {
         </Bloco>
       )}
 
-      <Bloco titulo="Suas assinaturas" acao={<Botao pequeno tipo="leve" onClick={() => setAlvo({})}>+ Assinatura</Botao>} dica={lista.length ? "Toque pra mudar o preço, o dia ou o cartão, ou pra remover." : null}>
+      <Bloco titulo="Suas assinaturas" acao={<Botao pequeno tipo="leve" onClick={() => setAlvo({})}>+ Assinatura</Botao>} dica={lista.length ? "Toque pra mudar o preço, o dia ou o cartão." : null}>
         {!lista.length && <Vazio>Netflix, Spotify, Claude, academia do celular: tudo num lugar só.</Vazio>}
         {lista.map((r) => (
           <Linha
             key={r.id} icone={<Repeat size={15} />} cor={COR_ASS} nome={r.nome} detalhe={[onde(r), dias[r.id] ? `dia ${dias[r.id]}` : "sem dia", r.pessoa && `de ${r.pessoa}`].filter(Boolean).join(" · ")}
-            valor={fmtBRL(r.valor)} extra={`${fmtBRL(r.valor * 12)} no ano`} onClick={() => setAlvo(r)}
+            valor={fmtBRL(r.valor)} extra={`${fmtBRL(r.valor * 12)} no ano`} onClick={() => setAlvo(r)} onApagar={() => remover(fin, r, idxHoje)}
           />
         ))}
         {d.cartoes.length > 0 && lista.some((r) => r.tipo !== "cartao") && (
@@ -77,7 +80,44 @@ export default function Assinaturas({ fin, m, idxHoje }) {
       </Bloco>
 
       {alvo && <Editar fin={fin} r={alvo} idxHoje={idxHoje} onFechar={() => setAlvo(null)} />}
+      {tirar && <Tirar fin={fin} nome={tirar} idxHoje={idxHoje} onFechar={() => setTirar(null)} />}
     </>
+  );
+}
+
+// Tira a assinatura e o que ela já lançou pra frente. O deste mês pode já ter
+// sido cobrado, então pergunta à parte.
+async function remover(fin, r, idxHoje) {
+  const todos = lancamentosDe(fin.d, r.nome, idxHoje);
+  const futuros = todos.filter((l) => l.i > idxHoje);
+  const doMes = todos.filter((l) => l.i === idxHoje);
+  const n = futuros.length;
+  if (!(await askConfirm(`Remover "${r.nome}"?${n ? ` Tiro também ${n === 1 ? "o lançamento" : `os ${n} lançamentos`} do mês que vem em diante.` : ""} Lembre de cancelar também no serviço.`, { textoConfirmar: "Remover", textoCancelar: "Voltar" }))) return false;
+  const doMesTambem = doMes.length > 0 && (await askConfirm(`Apagar também o de ${nomeMes(idxHoje)} (${fmtBRL(soma(doMes, (l) => l.x.valor))})? Se já foi cobrado, deixe.`, { textoConfirmar: "Apagar", textoCancelar: "Deixar" }));
+  if (!(await fin.apagar("recorrentes", [r.id]))) return false;
+  let ok = await fin.marcarCancelada(r.nome);
+  for (const k of ["gastos", "cartao"]) {
+    const ids = [...futuros, ...(doMesTambem ? doMes : [])].filter((l) => l.k === k).map((l) => l.x.id);
+    if (ids.length) ok = (await fin.apagar(k, ids)) && ok;
+  }
+  toast(ok ? `Menos ${fmtBRL(r.valor)} por mês.` : "Tirei a assinatura, mas sobraram lançamentos. Procure pelo nome em Achar.", ok ? "success" : "error");
+  return true;
+}
+
+// Achada nos lançamentos: apaga um, apaga todos ou só tira da sugestão
+function Tirar({ fin, nome, idxHoje, onFechar }) {
+  const lista = lancamentosDe(fin.d, nome, idxHoje);
+  const item = (l) => ({ tipo: l.k === "cartao" ? "cartao" : "gasto", x: l.x });
+  const apagar = async (quais, pergunta) => {
+    if ((await apagarLancamentos(fin, quais.map(item), pergunta)) && quais.length === lista.length) onFechar();
+  };
+  return (
+    <Folha titulo={nome} sub="O que está lançado deste mês em diante" onFechar={onFechar} rodape={lista.length > 0 && <Botao cor="#dc2626" style={{ flex: 1 }} onClick={() => apagar(lista, `Apagar ${lista.length === 1 ? "o lançamento" : `os ${lista.length} lançamentos`} de "${nome}"?`)}><Trash2 size={16} /> {lista.length > 1 ? `Apagar os ${lista.length}` : "Apagar"}</Botao>}>
+      {lista.map((l) => (
+        <Linha key={l.x.id} nome={nomeMes(l.i)} detalhe={l.k === "cartao" ? fin.d.cartoes.find((c) => c.id === l.x.cartao_id)?.nome || "Cartão" : "Em Gastos"} valor={fmtBRL(l.x.valor)} onApagar={() => apagar([l], `Apagar "${nome}" de ${nomeMes(l.i)}?`)} />
+      ))}
+      <Botao tipo="leve" style={{ width: "100%", marginTop: 18 }} onClick={async () => { if (await fin.marcarCancelada(nome)) onFechar(); }}>Não é assinatura, só tirar daqui</Botao>
+    </Folha>
   );
 }
 
@@ -124,21 +164,10 @@ function Editar({ fin, r, idxHoje, onFechar }) {
       const novos = mudam.map(({ x }) => ({ ...deIdx(idxMes(x.ano, x.mes)), nome: r.nome, valor: v, categoria: "Assinaturas", ...(noCartao ? { cartao_id: f.onde, pessoa: r.pessoa || null } : {}) }));
       ok = !!(await fin.inserir(k, novos)) && (await fin.apagar(noCartao ? "gastos" : "cartao", mudam.map(({ x }) => x.id))) && ok;
     }
-    toast(ok ? "Pronto. Vale do mês que vem em diante." : "Salvei a assinatura, mas nem todos os meses mudaram. Confira o Extrato.", ok ? "success" : "error");
+    toast(ok ? "Pronto. Vale do mês que vem em diante." : "Salvei a assinatura, mas nem todos os meses mudaram. Procure pelo nome em Achar.", ok ? "success" : "error");
     onFechar();
   });
-  const cancelar = async () => {
-    const n = futuros.length;
-    if (!(await askConfirm(`Remover "${r.nome}"?${n ? ` Tiro também ${n === 1 ? "o lançamento" : `os ${n} lançamentos`} do mês que vem em diante.` : ""} O que já passou continua. Lembre de cancelar também no serviço.`, { textoConfirmar: "Remover", textoCancelar: "Voltar" }))) return;
-    if (!(await fin.apagar("recorrentes", [r.id]))) return;
-    let ok = await fin.marcarCancelada(r.nome);
-    for (const k of ["gastos", "cartao"]) {
-      const ids = futuros.filter((l) => l.k === k).map((l) => l.x.id);
-      if (ids.length) ok = (await fin.apagar(k, ids)) && ok;
-    }
-    toast(ok ? `Menos ${fmtBRL(r.valor)} por mês.` : "Tirei a assinatura, mas sobraram lançamentos pra frente. Confira o Extrato.", ok ? "success" : "error");
-    onFechar();
-  };
+  const cancelar = async () => (await remover(fin, r, idxHoje)) && onFechar();
 
   return (
     <Folha

@@ -3,6 +3,7 @@ import { TrendingUp } from "lucide-react";
 import Carteira from "../Carteira";
 import { toast } from "../lib/toast";
 import { fmtBRL, idxMes, mesCurto, nomeMes, num, paraCampo, projetar, soma } from "../lib/financas";
+import { apagarLancamentos } from "./apagar";
 import { Barra, Bloco, Botao, Campo, COR, Folha, Linha, Par, Valor, Vazio } from "./ui";
 
 export default function Investir({ user, fin, m, i, lancar, editar }) {
@@ -54,7 +55,7 @@ export default function Investir({ user, fin, m, i, lancar, editar }) {
         <div style={{ marginTop: 12 }}>
           {m.investimentos.length === 0 && <Vazio>Nenhum aporte em {nomeMes(i)}.</Vazio>}
           {m.investimentos.map((a) => (
-            <Linha key={a.id} icone={<TrendingUp size={16} />} cor="#10b981" nome={a.tipo} valor={fmtBRL(a.valor)} onClick={() => editar("investimento", a)} />
+            <Linha key={a.id} icone={<TrendingUp size={16} />} cor="#10b981" nome={a.tipo} valor={fmtBRL(a.valor)} onClick={() => editar("investimento", a)} onApagar={() => apagarLancamentos(fin, [{ tipo: "investimento", x: a }], `Apagar o aporte de ${fmtBRL(a.valor)}?`)} />
           ))}
         </div>
         <Botao tipo="leve" cor="#10b981" style={{ width: "100%", marginTop: 10 }} onClick={() => lancar({ tipo: "investimento" })}>+ Registrar aporte</Botao>

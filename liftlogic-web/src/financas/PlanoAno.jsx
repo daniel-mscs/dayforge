@@ -8,6 +8,7 @@ import {
   OPCOES_FERIAS, SAIDAS, SUGESTOES, TIPOS_PLANO, anoInicial, calcularCLT, calcularPlano, ehDoCLT, quando, ritmoMeta, rascunhoDoAno, realDoAno, totalLinha, valoresIguais,
 } from "../lib/planoAno";
 import { ehDosLancamentos, planoVivo } from "../lib/contasNoPlano";
+import Repetidos from "./Repetidos";
 import { Barra, Bloco, Botao, Campo, Chips, COR, Folha, Linha, Marcar, Par, Ponto, Valor, Vazio } from "./ui";
 
 const curto = (v) => Math.round(v).toLocaleString("pt-BR");
@@ -26,7 +27,6 @@ export default function PlanoAno({ fin, idxHoje }) {
   const vivo = useMemo(() => planoVivo(planos[ano], d, ano, idxHoje, regra), [planos, d, ano, idxHoje, regra]);
   const plano = vivo.plano;
   const c = useMemo(() => calcularPlano(plano), [plano]);
-  const repetidos = d.gastos.filter((g) => g.repetido);
   const real = useMemo(() => realDoAno(d, ano, idxHoje, regra), [d, ano, idxHoje, regra]);
   const temPlano = guardado.linhas.length > 0;
   const anterior = planos[ano - 1]?.linhas?.length ? calcularPlano(planoVivo(planos[ano - 1], d, ano - 1, idxHoje, regra).plano) : null;
@@ -112,16 +112,7 @@ export default function PlanoAno({ fin, idxHoje }) {
         )}
       </Bloco>
 
-      {repetidos.length > 0 && (
-        <Bloco titulo={`${repetidos.length} gastos repetidos`} dica="Eles estão em Gastos e também em Contas do mesmo mês. Já deixei de somar duas vezes.">
-          <div style={{ fontSize: 13, color: COR.txt2, lineHeight: 1.5, marginBottom: 10 }}>
-            {[...new Set(repetidos.map((g) => g.nome.trim()))].join(", ")} · de {mesCurto(Math.min(...repetidos.map((g) => idxMes(g.ano, g.mes))))} a {mesCurto(Math.max(...repetidos.map((g) => idxMes(g.ano, g.mes))))}
-          </div>
-          <Botao tipo="leve" onClick={async () => {
-            if ((await askConfirm(`Apagar os ${repetidos.length} gastos repetidos? As contas continuam.`, { textoConfirmar: "Apagar" })) && (await fin.apagar("gastos", repetidos.map((g) => g.id)))) toast("Repetidos apagados.", "success");
-          }}>Apagar os repetidos</Botao>
-        </Bloco>
-      )}
+      <Repetidos fin={fin} />
 
       {temPlano && (
         <Bloco titulo="Sobra mês a mês" dica="Toque no mês pra ver a conta.">
@@ -240,7 +231,7 @@ export default function PlanoAno({ fin, idxHoje }) {
                 const dela = ehDosLancamentos(l);
                 return (
                   <Linha
-                    key={l.id} nome={l.nome} valor={fmtBRL(totalLinha(l))} extra="no ano" onClick={() => (dela ? toast("Vem dos seus lançamentos. Pra mudar, edite no Extrato ou em Planejar › O mês.", "info") : setLinha(guardado.linhas.find((x) => x.id === l.id)))}
+                    key={l.id} nome={l.nome} valor={fmtBRL(totalLinha(l))} extra="no ano" onClick={() => (dela ? toast("Vem dos seus lançamentos. Pra mudar, edite na aba dela ou em Planejar › O mês.", "info") : setLinha(guardado.linhas.find((x) => x.id === l.id)))}
                     apagado={!totalLinha(l)}
                     detalhe={!totalLinha(l) ? `Já conta em ${vivo.cobertas[l.id] || "seus lançamentos"}` : `${q.varia ? `${q.texto}, o valor muda` : `${q.texto} · ${fmtBRL(q.porMes)}`}${dela ? " · lançado" : ""}`}
                   />

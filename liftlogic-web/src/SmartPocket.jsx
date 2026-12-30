@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, CreditCard, House, List, ListChecks, Plus, Repeat, TrendingUp, Users, Wallet } from "lucide-react";
+import { Banknote, CalendarRange, ChevronLeft, ChevronRight, CreditCard, House, Plus, Receipt, Repeat, Search, Target, TrendingUp, Users, Wallet } from "lucide-react";
 import { agendarNotificacaoContasPendentes } from "./lib/notifications";
 import { calcularMes, dataLocal, idxDaData, itensDePessoas, nomeMes, resumoPessoas } from "./lib/financas";
 import { useFinancas } from "./financas/useFinancas";
-import { Botao, Chips, COR, Vazio } from "./financas/ui";
+import { Botao, COR, Vazio } from "./financas/ui";
 import Lancar from "./financas/Lancar";
 import ColarLista from "./financas/ColarLista";
 import VisaoGeral from "./financas/VisaoGeral";
@@ -15,14 +15,18 @@ import Assinaturas from "./financas/Assinaturas";
 import Planejar, { AjustarRegra } from "./financas/Planejar";
 import PlanoAno from "./financas/PlanoAno";
 
+// Uma aba pra cada coisa, com o nome dela. `lanca` = o que o botão Lançar abre
 const ABAS = [
-  { id: "inicio", nome: "Início", icone: House },
-  { id: "extrato", nome: "Extrato", icone: List },
-  { id: "cartao", nome: "Cartão", icone: CreditCard },
-  { id: "pessoas", nome: "Pessoas", icone: Users },
-  { id: "assinaturas", nome: "Assinaturas", icone: Repeat },
-  { id: "investir", nome: "Investir", icone: TrendingUp },
-  { id: "planejar", nome: "Planejar", icone: ListChecks },
+  { id: "inicio", nome: "Resumo", icone: House, lanca: "gasto" },
+  { id: "gastos", nome: "Gastos", icone: Banknote, lanca: "gasto", botao: "Lançar gasto" },
+  { id: "entradas", nome: "Entradas", icone: Wallet, lanca: "entrada", botao: "Lançar entrada" },
+  { id: "contas", nome: "Contas", icone: Receipt, lanca: "conta", botao: "Lançar conta" },
+  { id: "cartao", nome: "Cartão", icone: CreditCard, lanca: "cartao", botao: "Lançar compra" },
+  { id: "pessoas", nome: "A receber", icone: Users, lanca: "entrada" },
+  { id: "assinaturas", nome: "Assinaturas", icone: Repeat, lanca: "gasto" },
+  { id: "investir", nome: "Investir", icone: TrendingUp, lanca: "investimento", botao: "Lançar aporte" },
+  { id: "metas", nome: "Metas", icone: Target, lanca: "gasto" },
+  { id: "ano", nome: "Ano", icone: CalendarRange, lanca: "gasto" },
 ];
 
 export default function SmartPocket({ user }) {
@@ -32,10 +36,8 @@ export default function SmartPocket({ user }) {
   const { d, regra, estado, atualizado } = fin;
   const [i, setI] = useState(idxHoje);
   const [aba, setAba] = useState("inicio");
-  const [filtro, setFiltro] = useState(null);
   const [qualCartao, setQualCartao] = useState("todos");
   const [alvo, setAlvo] = useState(null); // o que está sendo lançado/editado
-  const [planejarAno, setPlanejarAno] = useState(false);
   const [ajustarRegra, setAjustarRegra] = useState(false);
 
   const m = useMemo(() => calcularMes(d, i, regra), [d, i, regra]);
@@ -58,9 +60,8 @@ export default function SmartPocket({ user }) {
     if (estado === "pronto") agendarNotificacaoContasPendentes(pendenteHoje);
   }, [estado, pendenteHoje]);
 
-  const irPara = (destino, { i: mes, filtro: f } = {}) => {
+  const irPara = (destino, { i: mes } = {}) => {
     if (mes !== undefined) setI(mes);
-    setFiltro(f || null);
     setAba(destino);
     window.scrollTo({ top: 0 });
   };
@@ -76,7 +77,9 @@ export default function SmartPocket({ user }) {
     );
 
   const seta = { width: 40, height: 40, background: "none", border: "none", color: "#a5b4fc", display: "grid", placeItems: "center", cursor: "pointer" };
-  const noAno = aba === "planejar" && planejarAno; // o plano do ano tem o próprio seletor
+  const noAno = aba === "ano";
+  const achando = aba === "achar";
+  const atual = ABAS.find((a) => a.id === aba) || ABAS[0]; // o plano do ano tem o próprio seletor
   const comum = { fin, m, i, idxHoje, editar, lancar: setAlvo };
 
   return (
@@ -102,11 +105,11 @@ export default function SmartPocket({ user }) {
         </div>
       )}
 
-      <nav aria-label="Seções de Finanças" style={{ display: "flex", gap: 1, background: "#141924", border: "1px solid #ffffff10", borderRadius: 14, padding: 4 }}>
+      <nav aria-label="Seções de Finanças" style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", gap: 2, background: "#141924", border: "1px solid #ffffff10", borderRadius: 14, padding: 4 }}>
         {ABAS.map((a) => {
           const on = aba === a.id;
           return (
-            <button key={a.id} type="button" aria-current={on ? "page" : undefined} onClick={() => irPara(a.id)} style={{ flex: "1 1 auto", minWidth: 0, minHeight: 52, border: "none", borderRadius: 10, background: on ? "#6366f1" : "transparent", color: on ? "#fff" : COR.sub, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4, fontSize: "clamp(9.5px, 2.9vw, 11px)", letterSpacing: "-0.02em", fontWeight: 700, cursor: "pointer", padding: 0 }}>
+            <button key={a.id} type="button" aria-current={on ? "page" : undefined} onClick={() => irPara(a.id)} style={{ minWidth: 0, minHeight: 52, border: "none", borderRadius: 10, background: on ? "#6366f1" : "transparent", color: on ? "#fff" : COR.sub, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4, fontSize: "clamp(9.5px, 2.9vw, 11px)", letterSpacing: "-0.02em", fontWeight: 700, cursor: "pointer", padding: 0 }}>
               <a.icone size={18} />
               {a.nome}
             </button>
@@ -114,22 +117,27 @@ export default function SmartPocket({ user }) {
         })}
       </nav>
 
-      <Botao onClick={() => setAlvo({ tipo: { cartao: "cartao", pessoas: "entrada", investir: "investimento", planejar: "conta" }[aba] || "gasto" })}>
-        <Plus size={18} /> Lançar
-      </Botao>
+      <div style={{ display: "flex", gap: 8 }}>
+        <Botao style={{ flex: 1 }} onClick={() => setAlvo({ tipo: atual.lanca })}>
+          <Plus size={18} /> {(!achando && atual.botao) || "Lançar"}
+        </Botao>
+        <Botao tipo={achando ? "cheio" : "leve"} aria-pressed={achando} onClick={() => irPara(achando ? "inicio" : "achar")}>
+          <Search size={17} /> Achar
+        </Botao>
+      </div>
 
       {aba === "inicio" && <VisaoGeral {...comum} pessoas={pessoas} irPara={irPara} abrirRegra={() => setAjustarRegra(true)} />}
-      {aba === "extrato" && <Extrato key={filtro || "tudo"} {...comum} filtroInicial={filtro} />}
+      {achando && <Extrato key="tudo" {...comum} />}
+      {aba === "gastos" && <Extrato key="gastos" so="gasto" {...comum} />}
+      {aba === "gastos" && <Planejar {...comum} mostra="limites" pessoas={nomes} />}
+      {aba === "entradas" && <Extrato key="entradas" so="entrada" {...comum} />}
+      {(aba === "contas" || aba === "metas") && <Planejar key={aba} {...comum} mostra={aba} pessoas={nomes} />}
       {aba === "cartao" && <CartaoAba {...comum} key={i} qual={qualCartao} setQual={setQualCartao} setI={setI} pessoas={nomes} />}
       {aba === "pessoas" && <Pessoas {...comum} pessoas={pessoas} />}
       {aba === "investir" && <Investir {...comum} user={user} />}
       {aba === "assinaturas" && <Assinaturas {...comum} />}
-      {aba === "planejar" && (
-        <Chips opcoes={[{ id: false, nome: "O mês" }, { id: true, nome: "O ano inteiro" }]} valor={planejarAno} onChange={setPlanejarAno} />
-      )}
       {noAno && atualizado === "nao" && <Vazio>Atualizando o plano...</Vazio>}
       {noAno && atualizado !== "nao" && <PlanoAno fin={fin} idxHoje={idxHoje} />}
-      {aba === "planejar" && !noAno && <Planejar {...comum} pessoas={nomes} abrirRegra={() => setAjustarRegra(true)} />}
 
       {alvo?.tipo === "lista" && <ColarLista fin={fin} i={i} idxHoje={idxHoje} alvo={alvo} pessoas={nomes} onFechar={() => setAlvo(null)} />}
       {alvo && alvo.tipo !== "lista" && <Lancar fin={fin} i={i} alvo={alvo} pessoas={nomes} onFechar={() => setAlvo(null)} />}

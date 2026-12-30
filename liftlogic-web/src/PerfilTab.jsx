@@ -1066,27 +1066,27 @@ export default function PerfilTab({
           <div className="ajuda-item">
             <div className="ajuda-num">1</div>
             <div className="ajuda-body">
-              <strong>Início</strong>
+              <strong>Resumo</strong>
               <p>
-                Mostra quanto está livre até o fim do mês, o que precisa da sua atenção, pra onde o dinheiro foi e como você está na regra 50/30/20. Se o saldo não bater com o banco, use "Acertar saldo".
+                O que você já tinha, o que entrou, o que saiu, o que falta pagar e quanto sobra. Toque em uma linha pra ir até ela. Se o saldo não bater com o banco, use "Acertar saldo".
               </p>
             </div>
           </div>
           <div className="ajuda-item">
             <div className="ajuda-num">2</div>
             <div className="ajuda-body">
-              <strong>Lançar</strong>
+              <strong>Gastos, Entradas e Contas</strong>
               <p>
-                Um botão só pra gasto, conta, compra no cartão, entrada, investimento e empréstimo. Compra parcelada entra sozinha nas próximas faturas.
+                Cada um na sua aba, com o mês todo. Toque pra editar ou use a lixeira pra apagar.
               </p>
             </div>
           </div>
           <div className="ajuda-item">
             <div className="ajuda-num">3</div>
             <div className="ajuda-body">
-              <strong>Extrato</strong>
+              <strong>Achar</strong>
               <p>
-                Tudo do mês em uma lista, com busca e filtros. Toque em um lançamento pra editar ou apagar.
+                Procura pelo nome em todos os meses. Em "Marcar vários" você apaga muitos de uma vez.
               </p>
             </div>
           </div>
@@ -1095,34 +1095,34 @@ export default function PerfilTab({
             <div className="ajuda-body">
               <strong>Cartão</strong>
               <p>
-                Mostra o que da fatura é realmente seu e o que é de outras pessoas, e o que já está parcelado nos próximos meses. Em "Separar de quem é" você marca várias compras de uma vez.
+                O que da fatura é seu, o que é de outras pessoas e o que já está parcelado. Em "Separar de quem é" você marca várias compras de uma vez.
               </p>
             </div>
           </div>
           <div className="ajuda-item">
             <div className="ajuda-num">5</div>
             <div className="ajuda-body">
-              <strong>Pessoas</strong>
+              <strong>A receber</strong>
               <p>
-                Quem te deve, quanto é parcelado e quanto é à vista. "Cobrar" monta a mensagem pronta e "Recebi" dá baixa, mesmo que a pessoa pague só uma parte.
+                Quem te deve. "Cobrar" monta a mensagem pronta e "Recebi" dá baixa, mesmo que a pessoa pague só uma parte.
               </p>
             </div>
           </div>
           <div className="ajuda-item">
             <div className="ajuda-num">6</div>
             <div className="ajuda-body">
-              <strong>Investir</strong>
+              <strong>Assinaturas</strong>
               <p>
-                Patrimônio, proventos, aportes por mês e uma simulação de quanto pode virar.
+                Quanto dão por mês, o dia da cobrança e o cartão de cada uma.
               </p>
             </div>
           </div>
           <div className="ajuda-item">
             <div className="ajuda-num">7</div>
             <div className="ajuda-body">
-              <strong>Planejar</strong>
+              <strong>Investir, Metas e Ano</strong>
               <p>
-                Contas que se repetem, limite por categoria, metas e a regra 50/30/20, que você pode ajustar. Em "O ano inteiro" você preenche as projeções do ano e vê quanto sobra em cada mês e no total.
+                Investir tem patrimônio e aportes. Metas mostra quanto guardar por mês. Ano junta tudo e mostra quanto sobra em cada mês.
               </p>
             </div>
           </div>

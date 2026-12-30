@@ -201,9 +201,12 @@ export function useFinancas(user) {
   };
 
   const apagar = async (k, ids) => {
-    const { error } = await supabase.from(TABELAS[k]).delete().in("id", ids);
-    if (falhou(error)) return false;
-    setD((p) => ({ ...p, [k]: p[k].filter((x) => !ids.includes(x.id)) }));
+    for (let n = 0; n < ids.length; n += 100) {
+      const bloco = new Set(ids.slice(n, n + 100));
+      const { error } = await supabase.from(TABELAS[k]).delete().in("id", [...bloco]);
+      if (falhou(error)) return false;
+      setD((p) => ({ ...p, [k]: p[k].filter((x) => !bloco.has(x.id)) }));
+    }
     return true;
   };
 

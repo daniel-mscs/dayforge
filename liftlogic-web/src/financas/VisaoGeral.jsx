@@ -6,6 +6,7 @@ import { useTravado } from "../lib/useTravado";
 import {
   CORES_CATEGORIA, GRUPOS, SEM_DETALHE, calcularMes, dataBR, deIdx, diaFechamentoDe, fmtBRL, mesCurto, nomeMes, num, paraCampo, r2, soma,
 } from "../lib/financas";
+import Repetidos from "./Repetidos";
 import { Barra, Bloco, Botao, Campo, COR, Folha, Linha, Par, Ponto, Vazio } from "./ui";
 
 const TIPO_NOME = { gasto: "Gasto", conta: "Conta", cartao: "Cartão" };
@@ -14,7 +15,7 @@ export default function VisaoGeral({ fin, m, i, idxHoje, pessoas, irPara, editar
   const { d, regra } = fin;
   const [detalhe, setDetalhe] = useState(null); // { titulo, filtro, categoria? }
   const [acerto, setAcerto] = useState(null);
-  const [comoCalcula, setComoCalcula] = useState(false);
+  const [mais, setMais] = useState(false);
   const hoje = new Date();
   const ehAtual = i === idxHoje;
 
@@ -53,7 +54,7 @@ export default function VisaoGeral({ fin, m, i, idxHoje, pessoas, irPara, editar
   if (m.pendentes.length)
     avisos.push({
       icone: <Receipt size={16} />, cor: "#06b6d4", nome: `${m.pendentes.length} conta${m.pendentes.length > 1 ? "s" : ""} pra pagar`,
-      detalhe: m.pendentes.slice(0, 3).map((c) => c.nome).join(", "), valor: m.totalPendente, ir: () => irPara("planejar"),
+      detalhe: m.pendentes.slice(0, 3).map((c) => c.nome).join(", "), valor: m.totalPendente, ir: () => irPara("contas"),
     });
   if (ehAtual && receberAgora > 0)
     avisos.push({
@@ -107,17 +108,13 @@ export default function VisaoGeral({ fin, m, i, idxHoje, pessoas, irPara, editar
               : "Depois de pagar tudo que está lançado."}
         </div>
         <div style={{ marginTop: 12, borderTop: "1px solid #ffffff10", paddingTop: 6 }}>
-          <Par nome="Na conta agora (estimado)" valor={fmtBRL(m.naConta)} />
-          <Par nome="Ainda vai sair" valor={`− ${fmtBRL(m.aindaSai)}`} />
-          {comoCalcula && (
-            <div style={{ borderTop: "1px solid #ffffff10", marginTop: 6, paddingTop: 6 }}>
-              <Par nome="Veio dos meses anteriores" valor={fmtBRL(m.trazido)} />
-              <Par nome="Entrou no mês" valor={`+ ${fmtBRL(m.totalEntradas)}`} onClick={() => irPara("extrato", { filtro: "entrada" })} />
-              <Par nome="Já saiu (gastos, contas pagas, aportes)" valor={`− ${fmtBRL(m.saiu)}`} onClick={() => irPara("extrato")} />
-              <Par nome="Contas pendentes" valor={`− ${fmtBRL(m.totalPendente)}`} onClick={() => irPara("planejar")} />
-              <Par nome="Fatura do cartão ainda não paga" valor={`− ${fmtBRL(m.faltaFatura)}`} onClick={() => irPara("cartao")} />
-            </div>
-          )}
+          <Par nome="Já tinha antes" valor={fmtBRL(m.trazido)} />
+          <Par nome="Entrou" valor={`+ ${fmtBRL(m.totalEntradas)}`} onClick={() => irPara("entradas")} />
+          <Par nome="Já saiu (gastos, contas pagas e aportes)" valor={`− ${fmtBRL(m.saiu)}`} onClick={() => irPara("gastos")} />
+          <Par forte nome={<b style={{ color: COR.txt }}>Na conta agora (estimado)</b>} valor={fmtBRL(m.naConta)} />
+          <Par nome="Contas que falta pagar" valor={`− ${fmtBRL(m.totalPendente)}`} onClick={() => irPara("contas")} />
+          <Par nome="Fatura do cartão que falta pagar" valor={`− ${fmtBRL(m.faltaFatura)}`} onClick={() => irPara("cartao")} />
+          <Par forte nome={<b style={{ color: COR.txt }}>{m.livre >= 0 ? "Sobra" : "Falta"}</b>} valor={fmtBRL(m.livre)} />
         </div>
         {ehAtual && receberAgora > 0 && (
           <div style={{ fontSize: 12, color: COR.sub, marginTop: 4 }}>
@@ -125,7 +122,6 @@ export default function VisaoGeral({ fin, m, i, idxHoje, pessoas, irPara, editar
           </div>
         )}
         <div style={{ display: "flex", gap: 8, marginTop: 12 }}>
-          <Botao pequeno tipo="leve" onClick={() => setComoCalcula((v) => !v)}>{comoCalcula ? "Esconder a conta" : "Como chega nisso"}</Botao>
           <Botao pequeno tipo="leve" onClick={() => setAcerto(m.naConta < 0 ? `-${paraCampo(-m.naConta)}` : paraCampo(m.naConta))}>Acertar saldo</Botao>
         </div>
       </Bloco>
@@ -138,6 +134,11 @@ export default function VisaoGeral({ fin, m, i, idxHoje, pessoas, irPara, editar
         </Bloco>
       )}
 
+      <Repetidos fin={fin} />
+
+      <Botao tipo="leve" aria-expanded={mais} onClick={() => setMais((v) => !v)}>{mais ? "Ver menos" : "Ver pra onde foi, regra e gráfico"}</Botao>
+
+      {mais && <>
       {/* Pra onde foi */}
       <Bloco
         titulo="Pra onde foi seu dinheiro"
@@ -239,6 +240,8 @@ export default function VisaoGeral({ fin, m, i, idxHoje, pessoas, irPara, editar
           </ResponsiveContainer>
         </Bloco>
       )}
+
+      </>}
 
       {detalhe && (
         <Folha titulo={detalhe.titulo} sub={`${fmtBRL(soma(itensDetalhe, (x) => x.valor))} em ${nomeMes(i)}`} onFechar={() => setDetalhe(null)}>

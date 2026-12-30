@@ -1,6 +1,6 @@
 import React, { useEffect } from "react";
 import { createPortal } from "react-dom";
-import { X } from "lucide-react";
+import { X, Trash2 } from "lucide-react";
 import { chavePessoa, limparPessoa } from "../lib/financas";
 
 export const COR = {
@@ -232,9 +232,15 @@ export function Folha({ titulo, sub, onFechar, children, rodape }) {
   );
 }
 
+export const Lixeira = ({ nome, onClick }) => (
+  <button type="button" aria-label={`Apagar ${nome}`} onClick={onClick} style={{ width: 40, height: 44, flexShrink: 0, marginRight: -8, background: "none", border: "none", color: "#f87171", display: "grid", placeItems: "center", cursor: "pointer" }}>
+    <Trash2 size={17} />
+  </button>
+);
+
 // Linha de lançamento: ícone, nome, detalhe e valor. Toque abre.
-export function Linha({ icone, cor, nome, detalhe, valor, corValor, extra, onClick, marcado, apagado }) {
-  return (
+export function Linha({ icone, cor, nome, detalhe, valor, corValor, extra, onClick, marcado, apagado, onApagar }) {
+  const linha = (
     <button
       type="button"
       onClick={onClick}
@@ -258,6 +264,13 @@ export function Linha({ icone, cor, nome, detalhe, valor, corValor, extra, onCli
         {extra && <span style={{ display: "block", fontSize: 11, color: COR.sub, marginTop: 2 }}>{extra}</span>}
       </span>
     </button>
+  );
+  if (!onApagar) return linha;
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: 4 }}>
+      <div style={{ flex: 1, minWidth: 0 }}>{linha}</div>
+      <Lixeira nome={nome} onClick={onApagar} />
+    </div>
   );
 }
 

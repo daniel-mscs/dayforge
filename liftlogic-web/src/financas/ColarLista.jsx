@@ -85,7 +85,7 @@ export default function ColarLista({ fin, i: mesDaTela, idxHoje, alvo, pessoas, 
         <button type="button" aria-label="Próximo mês da lista" style={seta} onClick={() => setI(i + 1)}><ChevronRight size={18} /></button>
       </div>
       <Campo nome="De quem é"><QuemE key={itens[0].id} valor={quem} onChange={setQuem} pessoas={pessoa && !pessoas.includes(pessoa) && quem === donoDaLista(texto, pessoas) ? [...pessoas, pessoa] : pessoas} /></Campo>
-      <Campo nome="Como foi pago" dica={destino === "dinheiro" ? "Entra em Pessoas como empréstimo, fora da fatura." : null}>
+      <Campo nome="Como foi pago" dica={destino === "dinheiro" ? "Entra em A receber como empréstimo, fora da fatura." : null}>
         <Chips opcoes={[...d.cartoes.map((c) => ({ id: c.id, nome: c.nome })), { id: "dinheiro", nome: "Dinheiro ou Pix" }]} valor={destino} onChange={setDestino} />
       </Campo>
 

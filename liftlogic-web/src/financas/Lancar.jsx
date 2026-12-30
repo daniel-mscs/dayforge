@@ -207,7 +207,7 @@ export default function Lancar({ fin, i, alvo, pessoas, onFechar }) {
           <QuemE semEu valor={f.pessoa} onChange={(p) => set({ pessoa: p })} pessoas={pessoas} />
           {!item && (
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, marginTop: 10, fontSize: 12, color: COR.sub, lineHeight: 1.45 }}>
-              <span>Fica em Pessoas pra cobrar e não soma no que entra no mês.</span>
+              <span>Fica em A receber pra cobrar e não soma no que entra no mês.</span>
               <Botao pequeno tipo="leve" cor="#10b981" onClick={() => { setTipo("entrada"); set({ nome: f.nome.trim() || pessoa }); }}>É entrada do mês</Botao>
             </div>
           )}
@@ -235,7 +235,7 @@ export default function Lancar({ fin, i, alvo, pessoas, onFechar }) {
       {tipo === "cartao" && (
         <Campo
           nome="De quem é essa compra?"
-          dica={pessoa ? `Entra em Pessoas pra você cobrar de ${pessoa}, e não conta como gasto seu.` : null}
+          dica={pessoa ? `Entra em A receber pra você cobrar de ${pessoa}, e não conta como gasto seu.` : null}
         >
           <QuemE valor={f.pessoa} onChange={(p) => set({ pessoa: p })} pessoas={pessoas} />
           {pessoa && (

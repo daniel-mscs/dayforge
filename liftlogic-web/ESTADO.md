@@ -1,4 +1,4 @@
-# Estado do DayForge (atualizado em 29/12/2026)
+# Estado do DayForge (atualizado em 30/12/2026)
 
 Arquivo pra começar uma sessão nova sem perder contexto. Leia inteiro antes de mexer.
 
@@ -70,6 +70,11 @@ Rodar o gradlew com `bash`, sem `chmod`, pra não mudar o modo do arquivo no git
 - Recorrentes só entram no mês atual e no próximo, nunca em mês passado.
 
 Último APK: **DayForge v17** (debug), com tudo acima.
+
+### Abas de Finanças (30/12/2026)
+- Uma aba por coisa, com o nome dela: Resumo, Gastos, Entradas, Contas, Cartão, A receber, Assinaturas, Investir, Metas e Ano. Juntar tudo em Extrato/Planejar deixou confuso: não voltar.
+- `Extrato.jsx` serve Gastos e Entradas (`so`) e o Achar (tudo, em todos os meses). `Planejar.jsx` mostra uma parte por vez (`mostra`).
+- Tudo que aparece em lista tem lixeira (`onApagar` na `Linha`, `src/financas/apagar.js`). Compra parcelada abre a edição, pra escolher uma ou todas as parcelas.
 
 ### Regras que saíram da revisão geral (29/12/2026)
 - Dinheiro que a pessoa recebe todo mês de alguém pode ser lançado como **entrada**. "Emprestei" é só pra cobrar: não soma no que entra. O Lançar da aba Pessoas abre em Entrada.

@@ -8,6 +8,7 @@ import {
   CORES_CATEGORIA, chavePessoa, comprasParceladas, dataLocal, deIdx, diaFechamentoDe, fmtBRL, idxMes, limparPessoa, mesCurto,
   nomeMes, num, paraCampo, soma,
 } from "../lib/financas";
+import { apagarLancamentos } from "./apagar";
 import { Barra, Bloco, Botao, Campo, Chips, COR, Etiqueta, Folha, Linha, Marcar, Par, Ponto, QuemE, Valor, Vazio } from "./ui";
 
 export default function CartaoAba({ fin, m, i, idxHoje, setI, qual: qualPedido, setQual, pessoas, editar, lancar }) {
@@ -108,6 +109,7 @@ export default function CartaoAba({ fin, m, i, idxHoje, setI, qual: qualPedido, 
       valor={fmtBRL(c.valor)}
       extra={c.parte > 0 && c.meu > 0 ? `seu: ${fmtBRL(c.meu)}` : null}
       onClick={() => (selecao ? alternar(c.id) : editar("cartao", c))}
+      onApagar={selecao ? undefined : () => (c.total_parcelas > 1 ? editar("cartao", c) : apagarLancamentos(fin, [{ tipo: "cartao", x: c }], `Apagar "${c.item}" de ${fmtBRL(c.valor)}?`))}
     />
   );
 

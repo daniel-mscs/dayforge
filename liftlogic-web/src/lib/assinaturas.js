@@ -66,6 +66,12 @@ export function acharAssinaturas(d, idxHoje, canceladas = {}) {
   return achadas;
 }
 
+export const lancamentosDe = (d, nome, desde) =>
+  lancados(d)
+    .map((l) => ({ ...l, i: idxMes(l.x.ano, l.x.mes) }))
+    .filter((l) => mesmo(l.nome, nome) && l.i >= desde)
+    .sort((a, b) => a.i - b.i);
+
 // Lançamentos dela do mês que vem em diante. O mês atual não muda: já pode
 // ter sido cobrado.
 export const futurosDe = (d, nome, idxHoje) =>

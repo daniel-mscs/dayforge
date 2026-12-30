@@ -8,9 +8,11 @@ import {
   idxMes, limparPessoa, mesCurto, nomeMes, num, paraCampo, r2, soma,
 } from "../lib/financas";
 import { metaNoPlano, ritmoMeta } from "../lib/planoAno";
-import { Barra, Bloco, Botao, Campo, Chips, COR, Folha, Linha, Marcar, Par, Ponto, QuemE, Valor, Vazio } from "./ui";
+import { ehAssinatura } from "../lib/assinaturas";
+import { apagarLancamentos } from "./apagar";
+import { Barra, Bloco, Botao, Campo, Chips, COR, Folha, Linha, Lixeira, Marcar, Par, Ponto, QuemE, Valor, Vazio } from "./ui";
 
-export default function Planejar({ fin, m, i, idxHoje, pessoas, lancar, editar, abrirRegra }) {
+export default function Planejar({ fin, m, i, idxHoje, pessoas, lancar, editar, mostra }) {
   const { d } = fin;
   const [pagar, setPagar] = useState(null);
   const [limite, setLimite] = useState(null);
@@ -25,6 +27,7 @@ export default function Planejar({ fin, m, i, idxHoje, pessoas, lancar, editar, 
   );
   const opcoesPrazo = Array.from({ length: 60 }, (_, k) => idxHoje + 1 + k);
   if (meta?.prazo && !opcoesPrazo.includes(meta.prazo)) opcoesPrazo.unshift(meta.prazo);
+  const repete = d.recorrentes.filter((r) => !ehAssinatura(r));
   const pagas = m.contas.filter(contaPaga);
   const planejadoPagas = soma(pagas, (c) => c.planejado);
   const pagoTotal = soma(pagas, (c) => c.valor_pago);
@@ -71,6 +74,7 @@ export default function Planejar({ fin, m, i, idxHoje, pessoas, lancar, editar, 
 
   return (
     <>
+      {mostra === "contas" && (
       <Bloco
         titulo="Contas do mês"
         acao={<Botao pequeno tipo="leve" onClick={() => lancar({ tipo: "conta" })}>+ Conta</Botao>}
@@ -106,13 +110,16 @@ export default function Planejar({ fin, m, i, idxHoje, pessoas, lancar, editar, 
                     />
                   </div>
                   {!contaPaga(c) && <Botao pequeno onClick={() => setPagar({ conta: c, valor: paraCampo(c.planejado) })}>Paguei</Botao>}
+                  <Lixeira nome={c.nome} onClick={() => apagarLancamentos(fin, [{ tipo: "conta", x: c }], `Apagar "${c.nome}" de ${nomeMes(i)}?`)} />
                 </div>
               ))}
             </div>
           </>
         )}
       </Bloco>
+      )}
 
+      {mostra === "limites" && (
       <Bloco
         titulo="Limites por categoria"
         acao={<Botao pequeno tipo="leve" onClick={() => setLimite({ categoria: CATEGORIAS.find((c) => !d.limites.some((l) => l.categoria === c)) || CATEGORIAS[0], valor: "" })}>+ Limite</Botao>}
@@ -133,10 +140,12 @@ export default function Planejar({ fin, m, i, idxHoje, pessoas, lancar, editar, 
           );
         })}
       </Bloco>
+      )}
 
-      <Bloco titulo="Se repete todo mês" acao={<Botao pequeno tipo="leve" onClick={() => setRecorrente(true)}>+ Recorrente</Botao>} dica="Entram sozinhos no mês atual e no próximo.">
-        {d.recorrentes.length === 0 && <Vazio>Aluguel, Netflix, aporte mensal: cadastre uma vez só.</Vazio>}
-        {d.recorrentes.map((r) => (
+      {mostra === "contas" && (
+      <Bloco titulo="Se repete todo mês" acao={<Botao pequeno tipo="leve" onClick={() => setRecorrente(true)}>+ Recorrente</Botao>} dica="Entram sozinhos no mês atual e no próximo. As assinaturas ficam na aba delas.">
+        {repete.length === 0 && <Vazio>Aluguel, luz, aporte mensal: cadastre uma vez só.</Vazio>}
+        {repete.map((r) => (
           <Linha
             key={r.id}
             icone={<Repeat size={15} />}
@@ -147,14 +156,15 @@ export default function Planejar({ fin, m, i, idxHoje, pessoas, lancar, editar, 
               r.pessoa && `de ${r.pessoa}`,
             ].filter(Boolean).join(" · ")}
             valor={fmtBRL(r.valor)}
-            extra="toque pra remover"
-            onClick={async () => {
-              if (await askConfirm(`Parar de repetir "${r.nome}"? O que já foi lançado continua.`)) fin.apagar("recorrentes", [r.id]);
+            onApagar={async () => {
+              if (await askConfirm(`Parar de repetir "${r.nome}"? O que já foi lançado continua.`, { textoConfirmar: "Parar" })) fin.apagar("recorrentes", [r.id]);
             }}
           />
         ))}
       </Bloco>
+      )}
 
+      {mostra === "metas" && (
       <Bloco titulo="Metas" acao={<Botao pequeno tipo="leve" onClick={() => setMeta({ nome: "", valor: "", dono: "", prazo: null })}>+ Meta</Botao>}>
         {d.metas.length === 0 && <Vazio>Reserva de emergência, moto, viagem. As metas não zeram na virada do mês.</Vazio>}
         {d.metas.map((x) => {
@@ -164,11 +174,12 @@ export default function Planejar({ fin, m, i, idxHoje, pessoas, lancar, editar, 
           const pc = Number(x.valor_meta) > 0 ? Math.round((Number(x.valor_atual || 0) / Number(x.valor_meta)) * 100) : 0;
           return (
             <div key={x.id} style={{ borderTop: "1px solid #ffffff0a", padding: "11px 0" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-                <button type="button" onClick={() => setMeta({ id: x.id, nome: x.nome, valor: paraCampo(x.valor_meta), dono, prazo: prazo || null })} style={{ background: "none", border: "none", padding: 0, color: COR.txt, fontSize: 14, fontWeight: 600, textAlign: "left", cursor: "pointer", display: "flex", gap: 8, alignItems: "center", minHeight: 36 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <button type="button" onClick={() => setMeta({ id: x.id, nome: x.nome, valor: paraCampo(x.valor_meta), dono, prazo: prazo || null })} style={{ background: "none", border: "none", padding: 0, color: COR.txt, fontSize: 14, fontWeight: 600, textAlign: "left", cursor: "pointer", display: "flex", gap: 8, alignItems: "center", minHeight: 36, flex: 1, minWidth: 0 }}>
                   <Target size={15} color="#34d399" /> {x.nome}{dono && ` (${dono})`}
                 </button>
                 <Botao pequeno tipo="leve" cor="#10b981" onClick={() => setGuardar({ meta: x, valor: "", tirar: false, investir: true, tipo: INVEST_TIPOS[0] })}>Guardar</Botao>
+                <Lixeira nome={x.nome} onClick={async () => { if (await askConfirm(`Apagar a meta "${x.nome}"?`, { textoConfirmar: "Apagar" })) fin.apagar("metas", [x.id]); }} />
               </div>
               <div style={{ margin: "6px 0" }}><Barra altura={8} total={100} partes={[{ v: Math.min(100, pc), cor: "#0d9f6e", nome: x.nome }]} /></div>
               <div style={{ fontSize: 12, color: COR.sub }}>{fmtBRL(x.valor_atual)} de {fmtBRL(x.valor_meta)} · {pc}%{prazo ? ` · pra ${nomeMes(prazo)}` : ""}</div>
@@ -185,11 +196,13 @@ export default function Planejar({ fin, m, i, idxHoje, pessoas, lancar, editar, 
           );
         })}
       </Bloco>
+      )}
 
-      <Bloco titulo="Ferramentas">
-        <Botao tipo="leve" style={{ width: "100%" }} onClick={abrirRegra}>Ajustar a regra {fin.regra.essenciais}/{fin.regra.desejos}/{fin.regra.futuro}</Botao>
-        <Botao tipo="leve" style={{ width: "100%", marginTop: 8 }} onClick={() => setClonar(true)}><Copy size={15} /> Copiar lançamentos de {nomeMes(i - 1)}</Botao>
+      {mostra === "contas" && (
+      <Bloco titulo="Começar o mês mais rápido">
+        <Botao tipo="leve" style={{ width: "100%" }} onClick={() => setClonar(true)}><Copy size={15} /> Copiar lançamentos de {nomeMes(i - 1)}</Botao>
       </Bloco>
+      )}
 
       {pagar && (
         <Folha titulo={`Paguei: ${pagar.conta.nome}`} sub={`Planejado ${fmtBRL(pagar.conta.planejado)}`} onFechar={() => setPagar(null)} rodape={<Botao style={{ flex: 1 }} disabled={pagando} onClick={confirmarPago}>Confirmar</Botao>}>
