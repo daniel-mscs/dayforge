@@ -3,11 +3,12 @@ import { Calculator, ChevronLeft, ChevronRight, Pencil, Trash2 } from "lucide-re
 import { toast } from "../lib/toast";
 import { askConfirm } from "../lib/confirm";
 import { useTravado } from "../lib/useTravado";
-import { MESES, fmtBRL, gerarUUID, idxMes, mesCurto, num, paraCampo, r2, soma } from "../lib/financas";
+import { MESES, chavePessoa, fmtBRL, gerarUUID, idxMes, mesCurto, nomeMes, num, paraCampo, r2, soma } from "../lib/financas";
 import {
   OPCOES_FERIAS, SAIDAS, SUGESTOES, TIPOS_PLANO, anoInicial, calcularCLT, calcularPlano, ehDoCLT, quando, ritmoMeta, rascunhoDoAno, realDoAno, totalLinha, valoresIguais,
 } from "../lib/planoAno";
-import { ehDosLancamentos, planoVivo } from "../lib/contasNoPlano";
+import { ehDosLancamentos, lancamentosDaLinha, planoVivo } from "../lib/contasNoPlano";
+import { apagarLancamentos } from "./apagar";
 import Repetidos from "./Repetidos";
 import { Barra, Bloco, Botao, Campo, Chips, COR, Folha, Linha, Marcar, Par, Ponto, Valor, Vazio } from "./ui";
 
@@ -15,10 +16,11 @@ const curto = (v) => Math.round(v).toLocaleString("pt-BR");
 const pct = (v, t) => (t > 0 ? Math.round((v / t) * 100) : 0);
 const TODOS = MESES.map((_, m) => m);
 
-export default function PlanoAno({ fin, idxHoje }) {
+export default function PlanoAno({ fin, idxHoje, editar, abrirMes }) {
   const { d, planos, regra, colunas } = fin;
   const [ano, setAno] = useState(() => anoInicial(idxHoje));
   const [linha, setLinha] = useState(null);
+  const [aberta, setAberta] = useState(null); // linha que vem dos lançamentos
   const [clt, setClt] = useState(false);
   const [saldo, setSaldo] = useState(null);
   const [mesSel, setMesSel] = useState(null);
@@ -167,6 +169,7 @@ export default function PlanoAno({ fin, idxHoje }) {
             ))}
             <Par forte nome={x.sobra < 0 ? "Falta no mês" : "Sobra no mês"} valor={fmtBRL(Math.abs(x.sobra))} cor={x.sobra < 0 ? COR.ruim : "#34d399"} />
             <Par nome="Na conta no fim do mês" valor={fmtBRL(x.acumulado)} cor={x.acumulado < 0 ? COR.ruim : undefined} />
+            <Botao tipo="leve" style={{ width: "100%", marginTop: 8 }} onClick={() => abrirMes(idxMes(ano, sel))}>Abrir {MESES[sel]} pra ver e mudar</Botao>
           </div>
           <details style={{ marginTop: 6 }}>
             <summary style={{ fontSize: 13, fontWeight: 700, color: "#a5b4fc", minHeight: 36, display: "flex", alignItems: "center", cursor: "pointer" }}>Ver os 12 meses em tabela</summary>
@@ -231,7 +234,7 @@ export default function PlanoAno({ fin, idxHoje }) {
                 const dela = ehDosLancamentos(l);
                 return (
                   <Linha
-                    key={l.id} nome={l.nome} valor={fmtBRL(totalLinha(l))} extra="no ano" onClick={() => (dela ? toast("Vem dos seus lançamentos. Pra mudar, edite na aba dela ou em Planejar › O mês.", "info") : setLinha(guardado.linhas.find((x) => x.id === l.id)))}
+                    key={l.id} nome={l.nome} valor={fmtBRL(totalLinha(l))} extra="no ano" onClick={() => (dela ? setAberta(l) : setLinha(guardado.linhas.find((x) => x.id === l.id)))}
                     apagado={!totalLinha(l)}
                     detalhe={!totalLinha(l) ? `Já conta em ${vivo.cobertas[l.id] || "seus lançamentos"}` : `${q.varia ? `${q.texto}, o valor muda` : `${q.texto} · ${fmtBRL(q.porMes)}`}${dela ? " · lançado" : ""}`}
                   />
@@ -279,6 +282,7 @@ export default function PlanoAno({ fin, idxHoje }) {
           onApagar={() => fin.salvarPlano(ano, { ...guardado, linhas: guardado.linhas.filter((l) => l.id !== linha.id) })}
         />
       )}
+      {aberta && <DaLinha fin={fin} linha={aberta} ano={ano} editar={editar} onFechar={() => setAberta(null)} />}
       {clt && <CalcularCLT plano={guardado} ano={ano} onFechar={() => setClt(false)} onSalvar={(p) => fin.salvarPlano(ano, p)} />}
       {saldo !== null && (
         <Folha titulo={`Quanto já tem no começo de ${ano}`} sub="Dinheiro na conta, sem os investimentos" onFechar={() => setSaldo(null)} rodape={<Botao style={{ flex: 1 }} onClick={salvarSaldo}>Salvar</Botao>}>
@@ -286,6 +290,46 @@ export default function PlanoAno({ fin, idxHoje }) {
         </Folha>
       )}
     </>
+  );
+}
+
+const ONDE = { gasto: "Gastos", conta: "Contas", entrada: "Entradas", cartao: "Cartão" };
+
+// Os lançamentos que formam a linha do plano: toque edita, lixeira apaga
+function DaLinha({ fin, linha, ano, editar, onFechar }) {
+  const lista = lancamentosDaLinha(fin.d, ano, linha.id, fin.regra);
+  const recorrentes = fin.d.recorrentes.filter((r) => linha.id === `conta-${chavePessoa(r.nome)}`);
+  const n = lista.length;
+  const abrir = (l) => {
+    onFechar();
+    editar(l.tipo, l.x);
+  };
+  const apagar = (l) =>
+    l.x.total_parcelas > 1 ? abrir(l) : apagarLancamentos(fin, [l], `Apagar "${l.nome}" de ${nomeMes(l.i)}?`);
+  return (
+    <Folha
+      titulo={linha.nome} sub={`O que está lançado em ${ano}. Toque pra editar.`} onFechar={onFechar}
+      rodape={n > 1 && !linha.id.startsWith("conta-cartao-") && (
+        <Botao cor="#dc2626" style={{ flex: 1 }} onClick={async () => (await apagarLancamentos(fin, lista, `Apagar os ${n} lançamentos de "${linha.nome}" em ${ano}? Não dá pra desfazer.`)) && onFechar()}>
+          <Trash2 size={16} /> Apagar os {n}
+        </Botao>
+      )}
+    >
+      {!n && <Vazio>Nada lançado em {ano}.</Vazio>}
+      {lista.map((l) => (
+        <Linha
+          key={`${l.tipo}-${l.x.id}`} nome={linha.id.startsWith("conta-cartao-") ? l.nome : nomeMes(l.i)}
+          detalhe={[linha.id.startsWith("conta-cartao-") && nomeMes(l.i), ONDE[l.tipo], l.x.total_parcelas > 1 && `parcela ${l.x.parcela_atual}/${l.x.total_parcelas}`, l.x.repetido && "repetido, não soma"].filter(Boolean).join(" · ")}
+          valor={fmtBRL(l.valor)} onClick={() => abrir(l)} onApagar={() => apagar(l)}
+        />
+      ))}
+      {recorrentes.map((r) => (
+        <Linha
+          key={r.id} nome="Se repete todo mês" detalhe="A lixeira faz parar de repetir" valor={fmtBRL(r.valor)}
+          onApagar={async () => { if (await askConfirm(`Parar de repetir "${r.nome}"? O que já foi lançado continua.`, { textoConfirmar: "Parar" })) fin.apagar("recorrentes", [r.id]); }}
+        />
+      ))}
+    </Folha>
   );
 }
 

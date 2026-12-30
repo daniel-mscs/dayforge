@@ -74,6 +74,7 @@ Rodar o gradlew com `bash`, sem `chmod`, pra não mudar o modo do arquivo no git
 ### Abas de Finanças (30/12/2026)
 - Uma aba por coisa, com o nome dela: Resumo, Gastos, Entradas, Contas, Cartão, A receber, Assinaturas, Investir, Metas e Ano. Juntar tudo em Extrato/Planejar deixou confuso: não voltar.
 - `Extrato.jsx` serve Gastos e Entradas (`so`) e o Achar (tudo, em todos os meses). `Planejar.jsx` mostra uma parte por vez (`mostra`).
+- No Ano, tocar numa linha que vem dos lançamentos abre cada um pra editar ou apagar (`lancamentosDaLinha`); o mês abre no Resumo.
 - Tudo que aparece em lista tem lixeira (`onApagar` na `Linha`, `src/financas/apagar.js`). Compra parcelada abre a edição, pra escolher uma ou todas as parcelas.
 
 ### Regras que saíram da revisão geral (29/12/2026)

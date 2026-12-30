@@ -14,7 +14,8 @@ export function ToastContainer() {
   useEffect(() => {
     toastHandler = (mensagem, tipo, duracao) => {
       const id = Date.now() + Math.random();
-      setToasts((prev) => [...prev, { id, mensagem, tipo }]);
+      // O mesmo aviso de novo troca o que está na tela, não empilha
+      setToasts((prev) => [...prev.filter((t) => t.mensagem !== mensagem), { id, mensagem, tipo }]);
       setTimeout(() => {
         setToasts((prev) => prev.filter((t) => t.id !== id));
       }, duracao);

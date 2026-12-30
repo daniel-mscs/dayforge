@@ -1,7 +1,7 @@
 // O plano do ano lê o que já está lançado em cada mês (entradas, contas, gastos
 // e cartão) e usa o que foi preenchido à mão no que ainda falta. Funções puras.
 // As linhas que vêm dos lançamentos têm id "conta-..." e nunca são salvas.
-import { CATEGORIAS, MESES, PREFIXO_REEMBOLSO, adivinharCategoria, calcularMes, chavePessoa, ehSobra, grupoDaCategoria, idxMes, r2, soma } from "./financas.js";
+import { CATEGORIAS, MESES, PREFIXO_REEMBOLSO, adivinharCategoria, calcularMes, chavePessoa, ehSobra, grupoDaCategoria, idxMes, pagamentoDeFatura, r2, soma } from "./financas.js";
 
 const DOZE = Array.from({ length: 12 }, (_, m) => m);
 const PREFIXO = "conta-";
@@ -144,4 +144,33 @@ export function planoVivo(guardado, d, ano, idxHoje, regra) {
     plano: { ...base, saldo: Number(base.saldo) || sobraJaneiro, linhas: [...linhas, ...soltas, ...saidas] },
     repetidos, sobras, cobertas,
   };
+}
+
+// O que forma uma linha "conta-...": cada lançamento do ano, pra editar ou apagar
+export function lancamentosDaLinha(d, ano, id, regra) {
+  return DOZE.flatMap((m) => {
+    const i = idxMes(ano, m);
+    const x = calcularMes(d, i, regra);
+    const vira = (tipo, item, nome, valor) => ({ tipo, x: item, nome, valor: Number(valor) || 0, i });
+    if (id.startsWith(`${PREFIXO}entra-`))
+      return x.entradas
+        .filter((e) => !ehSobra(e.nome) && id === `${PREFIXO}entra-${chavePessoa(String(e.nome || "Entrada").replace(PREFIXO_REEMBOLSO, "").trim())}`)
+        .map((e) => vira("entrada", e, e.nome, e.valor));
+    if (id.startsWith(`${PREFIXO}cartao-`)) {
+      const doGrupo = x.destinos.filter((t) => ["cartao", "fatura"].includes(t.tipo) && doCartao(t.grupo === "essenciais" ? "essenciais" : "desejos").id === id);
+      const compras = doGrupo.filter((t) => t.item).map((t) => vira("cartao", t.item, t.nome, t.valor));
+      // Fatura lançada inteira, sem as compras: o que existe é o pagamento
+      const faturas = doGrupo.some((t) => !t.item)
+        ? [...x.contas.map((c) => ["conta", c, c.valor_pago ?? c.planejado]), ...x.gastos.map((g) => ["gasto", g, g.valor])]
+            .filter(([, c]) => pagamentoDeFatura(c.nome, d.cartoes))
+            .map(([tipo, c, v]) => vira(tipo, c, c.nome, v))
+        : [];
+      return [...compras, ...faturas];
+    }
+    const igual = (nome) => PREFIXO + chavePessoa(nome) === id;
+    return [
+      ...x.destinos.filter((t) => t.item && t.tipo !== "cartao" && igual(t.nome)).map((t) => vira(t.tipo, t.item, t.nome, t.valor)),
+      ...d.gastos.filter((g) => g.repetido && idxMes(g.ano, g.mes) === i && igual(g.nome)).map((g) => vira("gasto", g, g.nome, g.valor)),
+    ];
+  });
 }

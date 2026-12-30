@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Banknote, CalendarRange, ChevronLeft, ChevronRight, CreditCard, House, Plus, Receipt, Repeat, Search, Target, TrendingUp, Users, Wallet } from "lucide-react";
+import { Banknote, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, CreditCard, House, Plus, Receipt, Repeat, Search, Target, TrendingUp, Users, Wallet } from "lucide-react";
 import { agendarNotificacaoContasPendentes } from "./lib/notifications";
 import { calcularMes, dataLocal, idxDaData, itensDePessoas, nomeMes, resumoPessoas } from "./lib/financas";
 import { useFinancas } from "./financas/useFinancas";
@@ -88,6 +88,7 @@ export default function SmartPocket({ user }) {
         <h2 className="title-divisao" style={{ margin: 0, fontSize: "1.2rem", display: "flex", alignItems: "center", gap: 8 }}>
           <Wallet size={20} color="#818cf8" /> Finanças
         </h2>
+        {noAno && <Botao pequeno tipo="leve" onClick={() => irPara("inicio")}><CalendarDays size={15} /> Ver por mês</Botao>}
         <div style={{ display: noAno ? "none" : "flex", alignItems: "center", background: "#181d28", border: "1px solid #ffffff10", borderRadius: 12 }}>
           <button type="button" aria-label="Mês anterior" style={seta} onClick={() => setI(i - 1)}><ChevronLeft size={18} /></button>
           <button type="button" title="Voltar pro mês atual" onClick={() => setI(idxHoje)} style={{ background: "none", border: "none", color: COR.txt, fontSize: 13, fontWeight: 700, minWidth: 116, height: 44, padding: 0, lineHeight: 1.3, cursor: "pointer" }}>
@@ -137,7 +138,7 @@ export default function SmartPocket({ user }) {
       {aba === "investir" && <Investir {...comum} user={user} />}
       {aba === "assinaturas" && <Assinaturas {...comum} />}
       {noAno && atualizado === "nao" && <Vazio>Atualizando o plano...</Vazio>}
-      {noAno && atualizado !== "nao" && <PlanoAno fin={fin} idxHoje={idxHoje} />}
+      {noAno && atualizado !== "nao" && <PlanoAno fin={fin} idxHoje={idxHoje} editar={editar} abrirMes={(mes) => irPara("inicio", { i: mes })} />}
 
       {alvo?.tipo === "lista" && <ColarLista fin={fin} i={i} idxHoje={idxHoje} alvo={alvo} pessoas={nomes} onFechar={() => setAlvo(null)} />}
       {alvo && alvo.tipo !== "lista" && <Lancar fin={fin} i={i} alvo={alvo} pessoas={nomes} onFechar={() => setAlvo(null)} />}
