@@ -36,6 +36,8 @@ function contasDoAno(d, ano, idxHoje, regra) {
       const essencial = t.grupo === "essenciais" || grupoDe(t.nome, t.categoria) === "essenciais";
       por(idDe(t.nome), String(t.nome).trim(), essencial ? "essenciais" : "desejos", m, t.valor);
     });
+    // Aqui a entrada "Mãe" soma no que entra, então a fatura vai inteira
+    if (x.deOutros > 0) por(doCartao("desejos").id, doCartao("desejos").nome, "desejos", m, x.deOutros);
     // Recorrentes ainda não lançados nos meses pra frente
     if (i <= idxHoje) return;
     d.recorrentes.forEach((r) => {
@@ -160,7 +162,7 @@ export function lancamentosDaLinha(d, ano, id, regra) {
       const doGrupo = x.destinos.filter((t) => ["cartao", "fatura"].includes(t.tipo) && doCartao(t.grupo === "essenciais" ? "essenciais" : "desejos").id === id);
       const compras = doGrupo.filter((t) => t.item).map((t) => vira("cartao", t.item, t.nome, t.valor));
       // Fatura lançada inteira, sem as compras: o que existe é o pagamento
-      const faturas = doGrupo.some((t) => !t.item)
+      const faturas = doGrupo.some((t) => !t.item) || (x.deOutros > 0 && id === doCartao("desejos").id)
         ? [...x.contas.map((c) => ["conta", c, c.valor_pago ?? c.planejado]), ...x.gastos.map((g) => ["gasto", g, g.valor])]
             .filter(([, c]) => pagamentoDeFatura(c.nome, d.cartoes))
             .map(([tipo, c, v]) => vira(tipo, c, c.nome, v))

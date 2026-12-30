@@ -8,8 +8,9 @@ import {
   CORES_CATEGORIA, chavePessoa, comprasParceladas, dataLocal, deIdx, diaFechamentoDe, fmtBRL, idxMes, limparPessoa, mesCurto,
   nomeMes, num, paraCampo, soma,
 } from "../lib/financas";
+import { cartoesDoMes } from "../lib/adiantar";
 import { apagarLancamentos } from "./apagar";
-import { Barra, Bloco, Botao, Campo, Chips, COR, Etiqueta, Folha, Linha, Marcar, Par, Ponto, QuemE, Valor, Vazio } from "./ui";
+import { Barra, Bloco, Botao, Campo, Chips, COR, Divisao, Etiqueta, Folha, Linha, Marcar, Par, Ponto, QuemE, Valor, Vazio } from "./ui";
 
 export default function CartaoAba({ fin, m, i, idxHoje, setI, qual: qualPedido, setQual, pessoas, editar, lancar }) {
   const { d } = fin;
@@ -25,7 +26,8 @@ export default function CartaoAba({ fin, m, i, idxHoje, setI, qual: qualPedido, 
   const noCartao = (c) => qual === "todos" || c.cartao_id === qual;
   const compras = m.cartao.filter(noCartao);
   const total = soma(compras, (c) => c.valor);
-  const meu = soma(compras, (c) => c.meu);
+  // A fatura lançada inteira em Contas manda, se for maior que as compras
+  const cheia = Math.max(total, soma(cartoesDoMes(m).filter((c) => qual === "todos" || c.id === qual), (c) => c.valor));
   // Quanto da fatura é de cada pessoa
   const donos = new Map();
   compras.filter((c) => c.parte > 0).forEach((c) => {
@@ -132,22 +134,11 @@ export default function CartaoAba({ fin, m, i, idxHoje, setI, qual: qualPedido, 
           </>
         ) : (
           <>
-            <div style={{ fontSize: 34, fontWeight: 800, color: COR.txt, letterSpacing: "-0.02em", marginBottom: 12 }}>{fmtBRL(total)}</div>
-            {total > 0 && (
-              <>
-                <Barra altura={12} partes={[{ v: meu, cor: COR.meu, nome: "Meu" }, { v: total - meu, cor: COR.outros, nome: "De outras pessoas" }]} />
-                <div style={{ marginTop: 8 }}>
-                  <Par nome={<><Ponto cor={COR.meu} /> Realmente meu</>} valor={fmtBRL(meu)} />
-                  {listaDonos.map(([k, p]) => (
-                    <Par
-                      key={k}
-                      nome={<><Ponto cor={COR.outros} /> {p.nome}{p.recebido > 0 && <span style={{ color: COR.sub, fontSize: 12 }}>já pagou {fmtBRL(p.recebido)}</span>}</>}
-                      valor={fmtBRL(p.valor)}
-                    />
-                  ))}
-                </div>
-              </>
+            <div style={{ fontSize: 34, fontWeight: 800, color: COR.txt, letterSpacing: "-0.02em", marginBottom: 12 }}>{fmtBRL(cheia)}</div>
+            {cheia > 0 && (qual === "todos" || cheia === total) && (
+              <Divisao total={cheia} partes={(qual === "todos" ? m.partes : listaDonos.map(([chave, p]) => ({ chave, ...p }))).map((p) => ({ ...p, recebido: donos.get(p.chave)?.recebido }))} />
             )}
+            {cheia > total && <Par nome="Compras lançadas uma a uma" valor={fmtBRL(total)} />}
             {faturas.map((f) => {
               const quitada = f.aberto + f.previsto <= 0.004 && f.pago > 0;
               const c = f.cartao;
@@ -155,7 +146,7 @@ export default function CartaoAba({ fin, m, i, idxHoje, setI, qual: qualPedido, 
                 <div key={f.id || "avulsas"} style={{ borderTop: "1px solid #ffffff10", marginTop: 10, paddingTop: 12, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
                   <div style={{ fontSize: 12, color: COR.sub, lineHeight: 1.5 }}>
                     <b style={{ color: COR.txt, fontSize: 13 }}>{c?.nome || "Sem cartão"}</b>
-                    {qual === "todos" && ` · ${fmtBRL(f.total)}`}
+                    {qual === "todos" && ` · ${fmtBRL(Math.max(f.total, f.pago + f.previsto))}`}
                     <br />
                     {quitada
                       ? <span style={{ color: "#34d399", fontWeight: 700 }}>✓ Paga: {fmtBRL(f.pago)}</span>

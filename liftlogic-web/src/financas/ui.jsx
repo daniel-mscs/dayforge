@@ -1,7 +1,7 @@
 import React, { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { X, Trash2 } from "lucide-react";
-import { chavePessoa, limparPessoa } from "../lib/financas";
+import { chavePessoa, fmtBRL, limparPessoa, r2, soma } from "../lib/financas";
 
 export const COR = {
   txt: "#f8fafc", txt2: "#cbd5e1", sub: "#94a3b8", fraco: "#7c879b",
@@ -111,6 +111,20 @@ export function Barra({ partes, total, altura = 10 }) {
           <div key={i} title={p.nome} style={{ width: `${Math.min(100, (p.v / t) * 100)}%`, minWidth: 3, background: p.cor, borderRadius: 3 }} />
         ))}
     </div>
+  );
+}
+
+// O que é meu e o que é de cada um na fatura
+export function Divisao({ total, partes }) {
+  const meu = r2(total - soma(partes, (p) => p.valor));
+  return (
+    <>
+      <Barra altura={12} partes={[{ v: meu, cor: COR.meu, nome: "Meu" }, ...partes.map((p) => ({ v: p.valor, cor: COR.outros, nome: p.nome }))]} />
+      <div style={{ marginTop: 8 }}>
+        <Par nome={<><Ponto cor={COR.meu} /> <b style={{ color: COR.txt }}>Meu</b></>} valor={fmtBRL(meu)} />
+        {partes.map((p) => <Par key={p.chave} nome={<><Ponto cor={COR.outros} /> {p.nome}{p.recebido > 0 && <span style={{ color: COR.sub, fontSize: 12 }}>já pagou {fmtBRL(p.recebido)}</span>}</>} valor={fmtBRL(p.valor)} />)}
+      </div>
+    </>
   );
 }
 

@@ -65,8 +65,8 @@ export function realDoAno(d, ano, idxHoje, regra) {
   if (!ms.length) return null;
   return {
     meses: ms.map((x) => x.m),
-    entra: soma(ms, (x) => x.r.renda),
-    gasto: soma(ms, (x) => x.r.totalMeu),
+    entra: soma(ms, (x) => x.r.renda + x.r.deOutros),
+    gasto: soma(ms, (x) => x.r.totalMeu + x.r.deOutros),
     futuro: soma(ms, (x) => x.r.totalInvest),
   };
 }
@@ -78,7 +78,7 @@ export function rascunhoDoAno(d, ano, idxHoje, regra = REGRA_PADRAO, novoId) {
   const por = (tipo, nome, valores) => valores.some((v) => v > 0) && linhas.push({ id: novoId(), tipo, nome, valores });
   const fechados = [1, 2, 3].map((k) => calcularMes(d, idxHoje - k, regra)).filter((m) => m.temDados);
   const media = (f) => (fechados.length ? r2(fechados.reduce((s, m) => s + f(m), 0) / fechados.length) : 0);
-  por("entra", "Renda (média)", valoresIguais(media((m) => m.renda)));
+  por("entra", "Renda (média)", valoresIguais(media((m) => m.renda + m.deOutros)));
 
   const recs = d.recorrentes.filter((r) => !r.pessoa);
   const nomes = new Set(d.recorrentes.map((r) => r.nome));
@@ -97,7 +97,7 @@ export function rascunhoDoAno(d, ano, idxHoje, regra = REGRA_PADRAO, novoId) {
       DOZE.map((m) => soma(parcelas.filter((c) => Number(c.mes) === m && grupoDaCategoria(c.categoria || "Outros", regra) === g), (c) => c.meu)),
     );
     const resto = (m) =>
-      soma(m.destinos.filter((x) => x.grupo === g && !nomes.has(x.nome) && !(x.item?.total_parcelas > 1)), (x) => x.valor);
+      soma(m.destinos.filter((x) => x.grupo === g && !nomes.has(x.nome) && !(x.item?.total_parcelas > 1)), (x) => x.valor) + (g === "desejos" ? m.deOutros : 0);
     por(g, g === "desejos" ? "Outros desejos (média)" : "Outros essenciais (média)", valoresIguais(media(resto)));
   });
   return linhas;

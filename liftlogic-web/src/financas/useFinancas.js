@@ -294,6 +294,8 @@ export function useFinancas(user) {
   const salvarPrazo = (id, prazo) => salvarNaRegra("prazos", id, prazo);
   const salvarDono = (id, nome) => salvarNaRegra("donos", id, nome);
   const salvarDia = (id, dia) => salvarNaRegra("dias", id, dia);
+  // A entrada com esse nome é a parte da pessoa no cartão?
+  const salvarParte = (nome, sim) => salvarNaRegra("partes", chavePessoa(nome), sim ? "sim" : "nao");
   // Pra não sugerir de novo uma assinatura que a pessoa cancelou
   const marcarCancelada = (nome) => salvarNaRegra("canceladas", chavePessoa(nome), true);
 
@@ -366,7 +368,7 @@ export function useFinancas(user) {
   return {
     d, config, regra, planos, estado, atualizado, colunas, carregar,
     inserir, atualizar, atualizarCompra, atualizarCompras, apagar,
-    salvarLimite, salvarSaldo, salvarMetaInvest, salvarRegra, salvarPlano, salvarPrazo, salvarDono, salvarDia, marcarCancelada,
+    salvarLimite, salvarSaldo, salvarMetaInvest, salvarRegra, salvarPlano, salvarPrazo, salvarDono, salvarDia, salvarParte, marcarCancelada,
     somarReembolso, acharReembolso, tirarReembolso, aplicarRecorrentes, pularRecorrente,
   };
 }

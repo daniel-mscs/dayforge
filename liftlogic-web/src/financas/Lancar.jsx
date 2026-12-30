@@ -6,7 +6,7 @@ import { useTravado } from "../lib/useTravado";
 import {
   CATEGORIAS, CORES_CATEGORIA, INVEST_TIPOS, adivinharCategoria, adicionarMeses, calcularMesFatura, chavePessoa,
   comprasParceladas, contaPaga, dataLocal, deIdx, diaFechamentoDe, dividirParcelas, fmtBRL, gerarUUID,
-  grupoDaCategoria, idxDaData, idxMes, limparPessoa, montarCompra, nomeMes, num, paraCampo, r2,
+  ehParteDeOutro, grupoDaCategoria, idxDaData, idxMes, limparPessoa, montarCompra, nomeMes, num, paraCampo, r2,
 } from "../lib/financas";
 import { Botao, Campo, Chips, COR, Folha, Marcar, QuemE, Valor } from "./ui";
 
@@ -72,6 +72,7 @@ export default function Lancar({ fin, i, alvo, pessoas, onFechar }) {
     ? d[TABELA[tipo]].filter((x) => x.grupo_parcela_id === item.grupo_parcela_id)
     : [];
   const pessoa = limparPessoa(f.pessoa);
+  const ehParte = f.ehParte ?? ehParteDeOutro(f.nome, regra.partes);
 
   // Trocou o dono de uma compra que tem parcela de mês anterior
   const passou = (c) => idxMes(c.ano, c.mes) < idxDaData(dataLocal());
@@ -165,6 +166,7 @@ export default function Lancar({ fin, i, alvo, pessoas, onFechar }) {
     }
     const ok = item ? await editar() : await criar();
     if (!ok) return;
+    if (tipo === "entrada" && ehParte !== ehParteDeOutro(f.nome, regra.partes)) await fin.salvarParte(f.nome, ehParte);
     if (ok !== "avisado") toast(item ? "Atualizado!" : "Lançado!", "success");
     onFechar();
   });
@@ -230,6 +232,12 @@ export default function Lancar({ fin, i, alvo, pessoas, onFechar }) {
             onChange={(e) => set({ nome: e.target.value })}
           />
         </Campo>
+      )}
+
+      {tipo === "entrada" && f.nome.trim() && (
+        <Marcar checked={ehParte} onChange={(v) => set({ ehParte: v })}>
+          É a parte de outra pessoa no meu cartão. Continua somando nas entradas e separa o que é seu na fatura.
+        </Marcar>
       )}
 
       {tipo === "cartao" && (

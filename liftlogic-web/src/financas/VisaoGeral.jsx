@@ -119,7 +119,7 @@ export default function VisaoGeral({ fin, m, i, idxHoje, pessoas, irPara, setI, 
         <div style={{ marginTop: 12, borderTop: "1px solid #ffffff10", paddingTop: 6 }}>
           <Par nome="Já tinha antes" valor={fmtBRL(m.trazido)} />
           <Par nome="Entrou" valor={`+ ${fmtBRL(m.totalEntradas)}`} onClick={() => irPara("entradas")} />
-          <Par nome="Cartão" valor={`− ${fmtBRL(totalCartao)}`} />
+          <Par nome={m.partes.length ? <>Cartão <span style={{ fontSize: 12, color: COR.sub }}>seu {fmtBRL(r2(totalCartao - soma(m.partes, (p) => p.valor)))}</span></> : "Cartão"} valor={`− ${fmtBRL(totalCartao)}`} />
           <Par nome="Contas e gastos" valor={`− ${fmtBRL(r2(m.saiu + m.aindaSai - totalCartao - m.totalInvest))}`} />
           {m.totalInvest > 0 && <Par nome="Investi" valor={`− ${fmtBRL(m.totalInvest)}`} onClick={() => irPara("investir")} />}
           <Par forte nome={<b style={{ color: COR.txt }}>{m.livre >= 0 ? "Sobra" : "Falta"}</b>} valor={fmtBRL(m.livre)} cor={m.livre >= 0 ? "#34d399" : COR.ruim} />
@@ -154,7 +154,7 @@ export default function VisaoGeral({ fin, m, i, idxHoje, pessoas, irPara, setI, 
       <Bloco
         titulo="Pra onde foi seu dinheiro"
         acao={m.totalMeu > 0 && <b style={{ color: COR.txt, fontSize: 15 }}>{fmtBRL(m.totalMeu)}</b>}
-        dica={m.outrosCartao > 0 ? `Só o que é seu. ${fmtBRL(m.outrosCartao)} do cartão são de outras pessoas e ficaram de fora.` : null}
+        dica={m.partes.length ? `Só o que é seu. ${fmtBRL(r2(m.outrosCartao + m.deOutros))} do cartão são de outras pessoas e ficaram de fora.` : null}
       >
         {ranking.length === 0 && <Vazio>Nada lançado em {nomeMes(i)}. Toque em Lançar pra começar.</Vazio>}
         {ranking.map(([cat, v]) => {

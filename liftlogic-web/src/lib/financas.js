@@ -307,6 +307,42 @@ export function saldoTrazido(d, i) {
   );
 }
 
+// "Mãe" em Entradas é ela devolvendo a parte dela da fatura: quem lança a
+// fatura inteira separa assim o que é seu. Vale pra parente; o resto a pessoa
+// marca na entrada (regra.partes: nome → "sim" ou "nao").
+const PARENTES = new Set("mae mamae pai papai vo avo irma irmao tio tia primo prima sogra sogro cunhado cunhada esposa esposo marido namorada namorado noiva noivo filho filha".split(" "));
+export function ehParteDeOutro(nome, partes, pessoas = []) {
+  const k = chavePessoa(nome);
+  if (partes?.[k]) return partes[k] === "sim";
+  return PARENTES.has(k) || pessoas.some((p) => chavePessoa(p) === k);
+}
+
+// Quanto do cartão do mês é de cada um: as compras marcadas e o que a pessoa
+// paga em Entradas. Se tem os dois, é a mesma dívida: vale o maior.
+function partesDosOutros(cartao, entradas, totalCartao, regra) {
+  const m = new Map();
+  const somar = (nome, campo, v) => {
+    const k = chavePessoa(nome);
+    const n = limparPessoa(nome);
+    const a = m.get(k) || { chave: k, nome: n.charAt(0).toUpperCase() + n.slice(1), compras: 0, entradas: 0 };
+    a[campo] = r2(a[campo] + (Number(v) || 0));
+    m.set(k, a);
+  };
+  const marcadas = cartao.filter((c) => c.pessoa && c.parte > 0);
+  marcadas.forEach((c) => somar(c.pessoa, "compras", c.parte));
+  const nomes = marcadas.map((c) => c.pessoa);
+  entradas.filter((e) => ehParteDeOutro(e.nome, regra.partes, nomes)).forEach((e) => somar(e.nome, "entradas", e.valor));
+  let cabe = r2(Math.max(0, totalCartao - soma(marcadas, (c) => c.parte)));
+  return [...m.values()]
+    .map((p) => {
+      const extra = Math.min(cabe, Math.max(0, r2(p.entradas - p.compras)));
+      cabe = r2(cabe - extra);
+      return { chave: p.chave, nome: p.nome, valor: r2(p.compras + extra), extra };
+    })
+    .filter((p) => p.valor > 0)
+    .sort((a, b) => b.valor - a.valor);
+}
+
 // Retrato completo de um mês
 export function calcularMes(d, i, regra = REGRA_PADRAO) {
   const gastos = doMes(d.gastos, i).filter((g) => !g.repetido);
@@ -382,7 +418,11 @@ export function calcularMes(d, i, regra = REGRA_PADRAO) {
   ];
   // Pagou mais fatura do que detalhou em compras: mostra a diferença
   const pagoTotal = soma(pagamentos, (p) => p.valor);
-  const semDetalhe = r2(Math.max(0, pagoTotal - totalCartao));
+  const faturaSemCompras = r2(Math.max(0, pagoTotal - totalCartao));
+  const partes = partesDosOutros(cartao, entradas, Math.max(pagoTotal, soma(faturas, (f) => f.pago + f.previsto + f.aberto)), regra);
+  // O que os outros pagam dessa fatura não é gasto nem renda da pessoa
+  const deOutros = Math.min(faturaSemCompras, soma(partes, (p) => p.extra));
+  const semDetalhe = r2(faturaSemCompras - deOutros);
   if (semDetalhe >= 0.01)
     destinos.push({
       id: "sem-detalhe", tipo: "fatura", nome: "Fatura paga sem as compras lançadas",
@@ -405,7 +445,7 @@ export function calcularMes(d, i, regra = REGRA_PADRAO) {
   return {
     i, gastos, cartao, entradas, investimentos, contas, pendentes, faturas, pagamentos,
     destinos, categorias, grupos,
-    totalEntradas, reembolsos, renda: r2(totalEntradas - reembolsos), totalInvest,
+    totalEntradas, reembolsos, renda: r2(totalEntradas - reembolsos - deOutros), totalInvest, partes, deOutros,
     totalCartao, meuCartao, outrosCartao: r2(totalCartao - meuCartao),
     totalPendente, faltaFatura, saiu, trazido, naConta, aindaSai,
     livre: r2(naConta - aindaSai),

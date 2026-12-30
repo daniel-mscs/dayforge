@@ -1,8 +1,9 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { ClipboardPaste, ChevronDown, ChevronUp, Copy, CreditCard, HandCoins, MessageCircle } from "lucide-react";
 import { toast } from "../lib/toast";
 import { askConfirm } from "../lib/confirm";
 import { useTravado } from "../lib/useTravado";
+import { partesNasEntradas } from "../lib/adiantar";
 import {
   camposPagamentoDivida, dataBR, dataLocal, distribuirPagamento, fmtBRL, mensagemCobranca, mesCurto, nomeMes, num, paraCampo, r2, soma,
 } from "../lib/financas";
@@ -12,6 +13,7 @@ export default function Pessoas({ fin, pessoas, idxHoje, lancar, editar }) {
   const [aberta, setAberta] = useState(null);
   const [cobrar, setCobrar] = useState(null);
   const [receber, setReceber] = useState(null);
+  const nasEntradas = useMemo(() => partesNasEntradas(fin.d, idxHoje, fin.regra), [fin.d, idxHoje, fin.regra]);
   const p = pessoas.find((x) => x.chave === aberta);
   const devendo = pessoas.filter((x) => x.agora + x.depois > 0);
   const quites = pessoas.filter((x) => x.agora + x.depois <= 0);
@@ -45,7 +47,13 @@ export default function Pessoas({ fin, pessoas, idxHoje, lancar, editar }) {
         </div>
       </Bloco>
 
-      {pessoas.length === 0 && (
+      {nasEntradas.map((x) => (
+        <Bloco key={x.chave} titulo={<>{x.nome} no seu cartão <span style={{ color: COR.txt2, fontWeight: 600 }}>· {fmtBRL(soma(x.meses, (q) => q.valor))}</span></>} dica="Você lançou em Entradas, mês a mês. Já está somado lá, por isso não entra em Pra receber.">
+          {x.meses.map((q) => <Par key={q.i} nome={nomeMes(q.i)} valor={fmtBRL(q.valor)} />)}
+        </Bloco>
+      ))}
+
+      {pessoas.length === 0 && !nasEntradas.length && (
         <Bloco>
           <Vazio>
             Ninguém te deve nada. Quando alguém usar seu cartão, marque de quem é a compra e ela aparece aqui, parcela por parcela.

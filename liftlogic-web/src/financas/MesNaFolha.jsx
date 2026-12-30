@@ -5,7 +5,7 @@ import { useTravado } from "../lib/useTravado";
 import { cartoesDoMes, planoDeAdiantar, podeAdiantar, proximasFaturas } from "../lib/adiantar";
 import { contaPaga, dataLocal, deIdx, ehSobra, fmtBRL, mesCurto, nomeMes, num, pagamentoDeFatura, paraCampo, r2, soma, valorConta } from "../lib/financas";
 import { apagarLancamentos } from "./apagar";
-import { Bloco, Botao, Campo, Chips, COR, Folha, Linha, Lixeira, Par, Valor, Vazio } from "./ui";
+import { Bloco, Botao, Campo, Chips, COR, Divisao, Folha, Linha, Lixeira, Par, Valor, Vazio } from "./ui";
 
 // O mês inteiro numa página, como numa planilha: entradas, contas, cartão e gastos
 export default function MesNaFolha({ fin, m, i, lancar, editar }) {
@@ -17,6 +17,7 @@ export default function MesNaFolha({ fin, m, i, lancar, editar }) {
   const cartoes = cartoesDoMes(m);
   const totalCartao = soma(cartoes, (c) => c.valor);
   const proximas = proximasFaturas(d, i, fin.regra);
+  const comOutros = proximas.some((p) => p.partes.length > 0);
   const apagar = (tipo, x, nome) => apagarLancamentos(fin, [{ tipo, x }], `Apagar "${nome}" de ${nomeMes(i)}?`);
   const deixar = fin.regra.deixar ?? 1000;
   const livre = r2(m.livre - deixar);
@@ -50,14 +51,16 @@ export default function MesNaFolha({ fin, m, i, lancar, editar }) {
           if (contasDele.length === 1 && valorConta(contasDele[0]) === c.valor) return linhaConta(contasDele[0]);
           return <Par key={c.id} nome={c.nome} valor={fmtBRL(c.valor)} />;
         })}
+        {m.partes.length > 0 && <div style={{ marginTop: 14 }}><Divisao total={totalCartao} partes={m.partes} /></div>}
         {proximas.length > 0 && (
           <div style={{ borderTop: "1px solid #ffffff10", marginTop: 8, paddingTop: 10 }}>
-            <div style={{ fontSize: 13, color: COR.txt2, marginBottom: 6 }}>Depois de {nomeMes(i)} ainda vêm <b style={{ color: COR.txt }}>{fmtBRL(soma(proximas, (p) => p.total))}</b></div>
+            <div style={{ fontSize: 13, color: COR.txt2, marginBottom: 6 }}>Depois de {nomeMes(i)} ainda vêm <b style={{ color: COR.txt }}>{fmtBRL(soma(proximas, (p) => p.total))}</b>{comOutros && <>. Seu: <b style={{ color: COR.txt }}>{fmtBRL(soma(proximas, (p) => p.meu))}</b></>}</div>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(72px, 1fr))", gap: 6 }}>
               {proximas.map((p) => (
                 <div key={p.i} style={{ background: COR.campo, borderRadius: 8, padding: "7px 8px", fontSize: 11, color: COR.sub }}>
                   {mesCurto(p.i)}
                   <b style={{ display: "block", fontSize: 13, color: COR.txt, marginTop: 2 }}>{Math.round(p.total).toLocaleString("pt-BR")}</b>
+                  {comOutros && <span style={{ color: "#a5b4fc" }}>seu {Math.round(p.meu).toLocaleString("pt-BR")}</span>}
                 </div>
               ))}
             </div>
