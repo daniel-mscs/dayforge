@@ -88,6 +88,9 @@ Rodar o gradlew com `bash`, sem `chmod`, pra não mudar o modo do arquivo no git
 - Aporte que já tinha saído da conta ou de freela (`regra.deFora[id]`; botão no Resumo marca todos do mês, vira `x.deFora` em `useFinancas`) conta no guardado e não desconta da sobra (`investDaRenda` x `totalInvest`).
 - Em Investir, sem meta própria, a meta do mês é o que o plano manda guardar.
 
+### Fatura anotada inteira + compras novas
+- Compra nova no cartão soma na fatura já anotada em Contas (`regra.novas[id]`, `somarNovas` em `lib/financas.js`): o `planejado` que as telas leem já vem somado, o do banco não muda. Mudar o valor da fatura à mão limpa as marcas do mês. Assinaturas automáticas e lista colada não somam.
+
 ### Salário: planejado x recebido
 - Entrada com nome de salário (ou marcada em `regra.quinto`) mostra o 5º dia útil (`lib/diaUtil.js`: sábado conta, como na lei; `regra.semSabado` muda). Feriado municipal não entra.
 - O valor da entrada é o planejado até a pessoa dizer quanto caiu. Aí vira o recebido e o planejado fica em `regra.recebidos[id]`. Sem SQL novo.

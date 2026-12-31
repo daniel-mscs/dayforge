@@ -3,7 +3,7 @@ import { supabase } from "../lib/supabase";
 import { toast } from "../lib/toast";
 import { gravarCache, lerCache } from "../lib/cacheTela";
 import { temColunasPessoa } from "../lib/financasDB";
-import {
+import { pagamentoDeFatura, somarNovas,
   REGRA_PADRAO, idxMes, deIdx, lerCartao, lerRecorrente, camposPessoa, dataLocal, r2,
   PREFIXO_REEMBOLSO, idxDaData, chavePessoa, marcarRepetidos,
 } from "../lib/financas";
@@ -61,10 +61,10 @@ export function useFinancas(user) {
   const chavePulos = `dayforge-fin-pulos-${user.id}`;
   const [regra, setRegra] = useState(() => ({ ...REGRA_PADRAO, ...lerLocal(chaveRegra, {}) }));
   const d = useMemo(() => {
-    const x = marcarRepetidos(dados);
+    const x = somarNovas(marcarRepetidos(dados), regra.novas);
     if (!regra.deFora) return x;
     return { ...x, investimentos: x.investimentos.map((a) => (regra.deFora[a.id] ? { ...a, deFora: true } : a)) };
-  }, [dados, regra.deFora]);
+  }, [dados, regra.deFora, regra.novas]);
 
   // Plano do ano. Vai no mesmo jsonb "regra" da conta, na chave "planos"
   const chavePlanos = `dayforge-fin-planos-${user.id}`;
@@ -178,6 +178,9 @@ export function useFinancas(user) {
     }
     const [nova] = ler(k, data);
     setD((p) => ({ ...p, [k]: p[k].map((x) => (x.id === id ? nova : x)) }));
+    // Mudou o valor da fatura à mão: ele já vale com tudo que foi lançado até aqui
+    const cartaoId = k === "contas" && "planejado" in campos && pagamentoDeFatura(nova.nome, d.cartoes)?.cartaoId;
+    if (cartaoId) await salvarNovas(d.cartao.filter((c) => c.cartao_id === cartaoId && idxMes(c.ano, c.mes) === idxMes(nova.ano, nova.mes)).map((c) => c.id), false);
     return true;
   };
 
@@ -300,6 +303,14 @@ export function useFinancas(user) {
   const salvarDia = (id, dia) => salvarNaRegra("dias", id, dia);
   // A entrada com esse nome é a parte da pessoa no cartão?
   const salvarParte = (nome, sim) => salvarNaRegra("partes", chavePessoa(nome), sim ? "sim" : "nao");
+  // Compras que somam na fatura já anotada em Contas
+  const salvarNovas = async (ids, sim) => {
+    const novas = { ...regraRef.current.novas };
+    const mudam = ids.filter((id) => !!novas[id] !== sim);
+    if (!mudam.length) return true;
+    mudam.forEach((id) => (sim ? (novas[id] = "sim") : delete novas[id]));
+    return salvarRegra({ ...regraRef.current, novas });
+  };
   // Aportes que não saem da sobra do mês: já tinham saído da conta ou são de freela
   const salvarDeFora = (ids, sim) => {
     const deFora = { ...regraRef.current.deFora };
@@ -380,7 +391,7 @@ export function useFinancas(user) {
   return {
     d, config, regra, planos, estado, atualizado, colunas, carregar,
     inserir, atualizar, atualizarCompra, atualizarCompras, apagar,
-    salvarLimite, salvarSaldo, salvarMetaInvest, salvarRegra, salvarPlano, salvarPrazo, salvarDono, salvarDia, salvarParte, salvarDeFora, salvarRecebido, salvarQuinto, marcarCancelada,
+    salvarLimite, salvarSaldo, salvarMetaInvest, salvarRegra, salvarPlano, salvarPrazo, salvarDono, salvarDia, salvarParte, salvarNovas, salvarDeFora, salvarRecebido, salvarQuinto, marcarCancelada,
     somarReembolso, acharReembolso, tirarReembolso, aplicarRecorrentes, pularRecorrente,
   };
 }

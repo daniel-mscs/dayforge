@@ -3,7 +3,7 @@ import { Trash2 } from "lucide-react";
 import { toast } from "../lib/toast";
 import { askConfirm } from "../lib/confirm";
 import { useTravado } from "../lib/useTravado";
-import {
+import { contaDaFatura,
   CATEGORIAS, CORES_CATEGORIA, INVEST_TIPOS, adivinharCategoria, adicionarMeses, calcularMesFatura, chavePessoa,
   comprasParceladas, contaPaga, dataLocal, deIdx, diaFechamentoDe, dividirParcelas, fmtBRL, gerarUUID,
   ehParteDeOutro, grupoDaCategoria, idxDaData, idxMes, limparPessoa, montarCompra, nomeMes, num, paraCampo, r2,
@@ -44,6 +44,7 @@ function inicial({ tipo, item, pessoa, cartaoId, i, cartoes }) {
     ajuste: 0,
     invest: x.tipo || INVEST_TIPOS[0],
     deFora: !!x.deFora,
+    somar: true,
     paga: tipo === "conta" && !!item && contaPaga(x),
     valorPago: paraCampo(item && tipo === "conta" ? x.valor_pago ?? x.planejado : ""),
     todas: true,
@@ -88,6 +89,15 @@ export default function Lancar({ fin, i, alvo, pessoas, onFechar }) {
     return idxMes(c.ano, c.mes) + f.ajuste;
   };
 
+  // Fatura já anotada em Contas e ainda não paga: a compra nova soma nela
+  const anotada = (cartaoId, x) => {
+    const c = contaDaFatura(d.contas, d.cartoes, cartaoId, x);
+    return c && !contaPaga(c) ? c : null;
+  };
+  const jaAnotada = !item && tipo === "cartao" && f.data && cartaoObj
+    ? Array.from({ length: parcelas - parcelaInicial + 1 }, (_, k) => anotada(f.cartaoId, fatura() + k)).find(Boolean)
+    : null;
+
   const criar = async () => {
     const base = deIdx(f.data ? idxDaData(f.data) : i);
     if (tipo === "gasto")
@@ -122,6 +132,7 @@ export default function Lancar({ fin, i, alvo, pessoas, onFechar }) {
       cartaoObj,
     );
     const ok = await fin.inserir("cartao", linhas.map((l) => ({ ...l, grupo_parcela_id: grupoId, data_compra: f.data })));
+    if (ok && f.somar) await fin.salvarNovas(ok.filter((c) => anotada(c.cartao_id, idxMes(c.ano, c.mes))).map((c) => c.id), true);
     if (ok) toast(`Lançado na fatura de ${nomeMes(idxMes(linhas[0].ano, linhas[0].mes))}.`, "success");
     return ok ? "avisado" : false;
   };
@@ -332,6 +343,12 @@ export default function Lancar({ fin, i, alvo, pessoas, onFechar }) {
             </>
           )}
         </>
+      )}
+
+      {jaAnotada && (
+        <Campo nome={`A fatura do ${cartaoObj.nome} de ${nomeMes(idxMes(jaAnotada.ano, jaAnotada.mes))} está anotada em ${fmtBRL(jaAnotada.planejado)}`}>
+          <Marcar checked={f.somar} onChange={(v) => set({ somar: v })}>Somar essa compra nela. Desmarque se ela já estava nesse valor.</Marcar>
+        </Campo>
       )}
 
       {tipo === "conta" && (

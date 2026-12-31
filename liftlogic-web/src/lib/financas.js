@@ -282,6 +282,22 @@ export function marcarRepetidos(d) {
   return achou ? { ...d, gastos } : d;
 }
 
+// Quem anota a fatura inteira em Contas e depois lança compra por compra: as
+// marcadas em `novas` (id → "sim") ainda não estavam no valor anotado e somam nele.
+export const contaDaFatura = (contas, cartoes, cartaoId, i) => {
+  const l = contas.filter((c) => idxMes(c.ano, c.mes) === i && cartaoId && pagamentoDeFatura(c.nome, cartoes)?.cartaoId === cartaoId);
+  return l.find((c) => !contaPaga(c)) || l[0] || null;
+};
+export function somarNovas(d, novas) {
+  const mais = new Map();
+  d.cartao.filter((c) => novas?.[c.id]).forEach((c) => {
+    const conta = contaDaFatura(d.contas, d.cartoes, c.cartao_id, idxMes(c.ano, c.mes));
+    if (conta) mais.set(conta.id, r2((mais.get(conta.id) || 0) + Number(c.valor)));
+  });
+  if (!mais.size) return d;
+  return { ...d, contas: d.contas.map((c) => (mais.has(c.id) ? { ...c, planejado: r2(Number(c.planejado) + mais.get(c.id)) } : c)) };
+}
+
 // Saldo que vem dos meses anteriores: parte do último valor que o usuário
 // travou na mão e soma tudo de lá pra cá.
 export function saldoTrazido(d, i) {
