@@ -4,12 +4,15 @@ import { toast } from "../lib/toast";
 import { useTravado } from "../lib/useTravado";
 import { cartoesDoMes, planoDeAdiantar, podeAdiantar, proximasFaturas } from "../lib/adiantar";
 import { contaPaga, dataLocal, deIdx, fmtBRL, mesCurto, nomeMes, num, pagamentoDeFatura, paraCampo, r2, soma, valorConta } from "../lib/financas";
+import { ehSalario, lerSalario } from "../lib/salario";
+import { Receber, SalarioDoMes } from "./Salario";
 import { apagarLancamentos } from "./apagar";
 import { Bloco, Botao, Campo, Chips, COR, Divisao, Folha, Linha, LinhaSobra, Lixeira, Par, Valor, Vazio } from "./ui";
 
 // O mês inteiro numa página, como numa planilha: entradas, contas, cartão e gastos
 export default function MesNaFolha({ fin, m, i, lancar, editar }) {
   const [adiantar, setAdiantar] = useState(false);
+  const [receber, setReceber] = useState(null);
   const { d } = fin;
   const ehFatura = (x) => !!pagamentoDeFatura(x.nome, d.cartoes);
   const contas = [...m.contas.filter((c) => !ehFatura(c))].sort((a, b) => contaPaga(a) - contaPaga(b));
@@ -77,7 +80,8 @@ export default function MesNaFolha({ fin, m, i, lancar, editar }) {
       <Bloco titulo={titulo("Entradas", m.entrou)} acao={mais("entrada", "entrada")}>
         <LinhaSobra m={m} />
         {!m.entradas.length && !m.sobraAuto && <Vazio>Salário, o que te pagam, bônus.</Vazio>}
-        {m.entradas.map((e) => (
+        {m.entradas.filter((e) => ehSalario(e.nome, fin.regra.quinto)).map((e) => <SalarioDoMes key={e.id} s={lerSalario(e, fin.regra)} abrir={setReceber} onApagar={() => apagar("entrada", e, e.nome)} />)}
+        {m.entradas.filter((e) => !ehSalario(e.nome, fin.regra.quinto)).map((e) => (
           <Linha key={e.id} nome={e.nome} valor={fmtBRL(e.valor)} onClick={() => editar("entrada", e)} onApagar={() => apagar("entrada", e, e.nome)} />
         ))}
       </Bloco>
@@ -94,6 +98,7 @@ export default function MesNaFolha({ fin, m, i, lancar, editar }) {
         ))}
       </Bloco>
 
+      {receber && <Receber fin={fin} s={receber} onFechar={() => setReceber(null)} />}
       {adiantar && <Adiantar fin={fin} m={m} i={i} deixar={deixar} onFechar={() => setAdiantar(false)} />}
     </>
   );

@@ -8,6 +8,7 @@ import {
   comprasParceladas, contaPaga, dataLocal, deIdx, diaFechamentoDe, dividirParcelas, fmtBRL, gerarUUID,
   ehParteDeOutro, grupoDaCategoria, idxDaData, idxMes, limparPessoa, montarCompra, nomeMes, num, paraCampo, r2,
 } from "../lib/financas";
+import { ehSalario } from "../lib/salario";
 import { Botao, Campo, Chips, COR, Folha, Marcar, QuemE, Valor } from "./ui";
 
 const TIPOS = [
@@ -73,6 +74,8 @@ export default function Lancar({ fin, i, alvo, pessoas, onFechar }) {
     : [];
   const pessoa = limparPessoa(f.pessoa);
   const ehParte = f.ehParte ?? ehParteDeOutro(f.nome, regra.partes);
+
+  const ehQuinto = f.quinto ?? ehSalario(f.nome, regra.quinto);
 
   // Trocou o dono de uma compra que tem parcela de mês anterior
   const passou = (c) => idxMes(c.ano, c.mes) < idxDaData(dataLocal());
@@ -167,6 +170,7 @@ export default function Lancar({ fin, i, alvo, pessoas, onFechar }) {
     const ok = item ? await editar() : await criar();
     if (!ok) return;
     if (tipo === "entrada" && ehParte !== ehParteDeOutro(f.nome, regra.partes)) await fin.salvarParte(f.nome, ehParte);
+    if (tipo === "entrada" && ehQuinto !== ehSalario(f.nome, regra.quinto)) await fin.salvarQuinto(f.nome, ehQuinto);
     if (ok !== "avisado") toast(item ? "Atualizado!" : "Lançado!", "success");
     onFechar();
   });
@@ -235,9 +239,12 @@ export default function Lancar({ fin, i, alvo, pessoas, onFechar }) {
       )}
 
       {tipo === "entrada" && f.nome.trim() && (
+        <>
         <Marcar checked={ehParte} onChange={(v) => set({ ehParte: v })}>
           É a parte de outra pessoa no meu cartão. Continua somando nas entradas e separa o que é seu na fatura.
         </Marcar>
+        <Marcar checked={ehQuinto} onChange={(v) => set({ quinto: v })}>Cai no 5º dia útil, como o salário</Marcar>
+        </>
       )}
 
       {tipo === "cartao" && (

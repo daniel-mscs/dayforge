@@ -81,6 +81,10 @@ Rodar o gradlew com `bash`, sem `chmod`, pra não mudar o modo do arquivo no git
 - No Ano, tocar numa linha que vem dos lançamentos abre cada um pra editar ou apagar (`lancamentosDaLinha`); o mês abre no Resumo.
 - Tudo que aparece em lista tem lixeira (`onApagar` na `Linha`, `src/financas/apagar.js`). Compra parcelada abre a edição, pra escolher uma ou todas as parcelas.
 
+### Salário: planejado x recebido
+- Entrada com nome de salário (ou marcada em `regra.quinto`) mostra o 5º dia útil (`lib/diaUtil.js`: sábado conta, como na lei; `regra.semSabado` muda). Feriado municipal não entra.
+- O valor da entrada é o planejado até a pessoa dizer quanto caiu. Aí vira o recebido e o planejado fica em `regra.recebidos[id]`. Sem SQL novo.
+
 ### Medidas (Peso › Medidas)
 - O corpo é 3D de verdade: `lib/corpo3d.js` monta a malha pelas medidas (a volta de cada parte bate com o cm digitado) e `lib/desenharCorpo.js` desenha com WebGL, sem biblioteca. `Corpo3D.jsx` também aparece em Alunos.
 - Parte não medida usa o último valor conhecido (`medidasEm`) e, sem nenhum, um corpo médio. Medir duas vezes no mesmo dia completa a mesma medição.

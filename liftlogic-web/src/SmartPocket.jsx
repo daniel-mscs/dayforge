@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Banknote, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, CreditCard, House, PieChart, Plus, Receipt, Repeat, Search, Target, TrendingUp, Users, Wallet } from "lucide-react";
-import { agendarNotificacaoContasPendentes } from "./lib/notifications";
+import { agendarNotificacaoContasPendentes, agendarNotificacaoSalario } from "./lib/notifications";
 import { calcularMes, dataLocal, idxDaData, itensDePessoas, nomeMes, resumoPessoas } from "./lib/financas";
 import { useFinancas } from "./financas/useFinancas";
-import { Botao, COR, Vazio } from "./financas/ui";
+import { Bloco, Botao, COR, Vazio } from "./financas/ui";
 import Lancar from "./financas/Lancar";
 import ColarLista from "./financas/ColarLista";
 import VisaoGeral from "./financas/VisaoGeral";
@@ -14,6 +14,8 @@ import Investir from "./financas/Investir";
 import Assinaturas from "./financas/Assinaturas";
 import Planejar from "./financas/Planejar";
 import Regras from "./financas/Regras";
+import { Receber, SalarioDoAno, SalarioDoMes } from "./financas/Salario";
+import { salariosDe } from "./lib/salario";
 import PlanoAno from "./financas/PlanoAno";
 
 // Uma aba pra cada coisa, com o nome dela. `lanca` = o que o botão Lançar abre.
@@ -40,6 +42,7 @@ export default function SmartPocket({ user }) {
   const [i, setI] = useState(idxHoje);
   const [aba, setAba] = useState("inicio");
   const [qualCartao, setQualCartao] = useState("todos");
+  const [receber, setReceber] = useState(null); // salário aberto pra dizer quanto caiu
   const [alvo, setAlvo] = useState(null); // o que está sendo lançado/editado
 
   const m = useMemo(() => calcularMes(d, i, regra), [d, i, regra]);
@@ -61,6 +64,15 @@ export default function SmartPocket({ user }) {
   useEffect(() => {
     if (estado === "pronto") agendarNotificacaoContasPendentes(pendenteHoje);
   }, [estado, pendenteHoje]);
+
+  // Avisa de manhã, no próximo 5º dia útil com salário lançado
+  const proximoSalario = useMemo(
+    () => [0, 1, 2].flatMap((k) => salariosDe(d, idxHoje + k, regra)).find((s) => s.recebido === null && s.dia >= hojeStr)?.dia,
+    [d, idxHoje, regra, hojeStr],
+  );
+  useEffect(() => {
+    if (estado === "pronto") agendarNotificacaoSalario(proximoSalario);
+  }, [estado, proximoSalario]);
 
   const irPara = (destino, { i: mes } = {}) => {
     if (mes !== undefined) setI(mes);
@@ -134,7 +146,11 @@ export default function SmartPocket({ user }) {
       {achando && <Extrato key="tudo" {...comum} />}
       {aba === "gastos" && <Extrato key="gastos" so="gasto" {...comum} />}
       {aba === "gastos" && <Planejar {...comum} mostra="limites" pessoas={nomes} />}
+      {aba === "entradas" && salariosDe(d, i, regra).length > 0 && (
+        <Bloco titulo="Salário do mês">{salariosDe(d, i, regra).map((s) => <SalarioDoMes key={s.entrada.id} s={s} abrir={setReceber} />)}</Bloco>
+      )}
       {aba === "entradas" && <Extrato key="entradas" so="entrada" {...comum} />}
+      {aba === "entradas" && <SalarioDoAno fin={fin} i={i} abrir={setReceber} />}
       {(aba === "contas" || aba === "metas") && <Planejar key={aba} {...comum} mostra={aba} pessoas={nomes} />}
       {aba === "cartao" && <CartaoAba {...comum} key={i} qual={qualCartao} setQual={setQualCartao} setI={setI} pessoas={nomes} />}
       {aba === "pessoas" && <Pessoas {...comum} pessoas={pessoas} />}
@@ -145,6 +161,7 @@ export default function SmartPocket({ user }) {
       {aba === "regras" && (atualizado === "nao" ? <Vazio>Atualizando as regras...</Vazio> : <Regras {...comum} />)}
       </div>
 
+      {receber && <Receber fin={fin} s={receber} onFechar={() => setReceber(null)} />}
       {alvo?.tipo === "lista" && <ColarLista fin={fin} i={i} idxHoje={idxHoje} alvo={alvo} pessoas={nomes} onFechar={() => setAlvo(null)} />}
       {alvo && alvo.tipo !== "lista" && <Lancar fin={fin} i={i} alvo={alvo} pessoas={nomes} onFechar={() => setAlvo(null)} />}
     </div>

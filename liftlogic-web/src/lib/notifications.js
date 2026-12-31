@@ -458,3 +458,26 @@ export async function agendarNotificacoesSuplementos(suplementos) {
 
   await LocalNotifications.schedule({ notifications: agendamentos });
 }
+
+// Dia do salário: avisa às 9h do 5º dia útil pra pessoa conferir quanto caiu
+const ID_NOTIF_SALARIO = 9302;
+
+export async function agendarNotificacaoSalario(data) {
+  try {
+    if (!Capacitor.isNativePlatform()) return;
+    await LocalNotifications.cancel({ notifications: [{ id: ID_NOTIF_SALARIO }] });
+    if (!data) return;
+    const alvo = new Date(`${data}T09:00:00`);
+    if (alvo <= new Date()) return;
+    const { display } = await LocalNotifications.requestPermissions();
+    if (display !== "granted") return;
+    await LocalNotifications.schedule({
+      notifications: [{
+        id: ID_NOTIF_SALARIO, title: "💰 Hoje é dia de salário", body: "É o 5º dia útil. Confira quanto caiu e marque em Finanças.",
+        smallIcon: "ic_notification", schedule: { at: alvo, allowWhileIdle: true },
+      }],
+    });
+  } catch (err) {
+    console.error("Falha ao agendar aviso do salário:", err);
+  }
+}
