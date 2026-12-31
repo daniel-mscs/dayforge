@@ -2,13 +2,16 @@ import React, { useState } from "react";
 import { TrendingUp } from "lucide-react";
 import Carteira from "../Carteira";
 import { toast } from "../lib/toast";
-import { fmtBRL, idxMes, mesCurto, nomeMes, num, paraCampo, projetar, soma } from "../lib/financas";
+import { deIdx, fmtBRL, idxMes, mesCurto, nomeMes, num, paraCampo, projetar, soma } from "../lib/financas";
 import { apagarLancamentos } from "./apagar";
 import { Barra, Bloco, Botao, Campo, COR, Folha, Linha, Par, Valor, Vazio } from "./ui";
 
 export default function Investir({ user, fin, m, i, lancar, editar }) {
   const { d } = fin;
-  const meta = Number(fin.config.meta_investimento_mensal) || 0;
+  // Sem meta própria, vale o que o plano do ano manda guardar neste mês
+  const metaPropria = Number(fin.config.meta_investimento_mensal) || 0;
+  const { ano, mes } = deIdx(i);
+  const meta = metaPropria || soma((fin.planos[ano]?.linhas || []).filter((l) => l.tipo === "futuro"), (l) => l.valores[mes]);
   const [novaMeta, setNovaMeta] = useState(null);
   const [patrimonio, setPatrimonio] = useState(0);
   const meses = Array.from({ length: 12 }, (_, k) => i - 11 + k).map((x) => ({
@@ -35,7 +38,7 @@ export default function Investir({ user, fin, m, i, lancar, editar }) {
         {meta > 0 && (
           <>
             <Barra total={Math.max(meta, m.totalInvest)} partes={[{ v: m.totalInvest, cor: "#0d9f6e", nome: "Aportado" }]} />
-            <div style={{ fontSize: 12, color: COR.sub, marginTop: 5 }}>{m.totalInvest >= meta ? "✓ Meta do mês batida" : `Faltam ${fmtBRL(meta - m.totalInvest)} pra meta`}</div>
+            <div style={{ fontSize: 12, color: COR.sub, marginTop: 5 }}>{m.totalInvest >= meta ? "✓ Meta do mês batida" : `Faltam ${fmtBRL(meta - m.totalInvest)} pra meta`}{!metaPropria && " · do plano do ano"}</div>
           </>
         )}
         <div style={{ position: "relative", display: "flex", alignItems: "flex-end", gap: 4, height: 120, margin: "18px 0 6px" }}>

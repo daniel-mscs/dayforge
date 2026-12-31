@@ -81,6 +81,10 @@ Rodar o gradlew com `bash`, sem `chmod`, pra não mudar o modo do arquivo no git
 - No Ano, tocar numa linha que vem dos lançamentos abre cada um pra editar ou apagar (`lancamentosDaLinha`); o mês abre no Resumo.
 - Tudo que aparece em lista tem lixeira (`onApagar` na `Linha`, `src/financas/apagar.js`). Compra parcelada abre a edição, pra escolher uma ou todas as parcelas.
 
+### Guardar e investir no Ano: planejado x guardado
+- `guardadoNoAno` (`lib/planoAno.js`) junta os aportes do ano com as linhas "Guardar" do plano: barra do ano e um quadrinho por mês. Com mais de uma linha, o aporte vai pra de mesmo nome ou de mesmo valor no mês.
+- Em Investir, sem meta própria, a meta do mês é o que o plano manda guardar.
+
 ### Salário: planejado x recebido
 - Entrada com nome de salário (ou marcada em `regra.quinto`) mostra o 5º dia útil (`lib/diaUtil.js`: sábado conta, como na lei; `regra.semSabado` muda). Feriado municipal não entra.
 - O valor da entrada é o planejado até a pessoa dizer quanto caiu. Aí vira o recebido e o planejado fica em `regra.recebidos[id]`. Sem SQL novo.

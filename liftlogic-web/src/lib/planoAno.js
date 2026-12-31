@@ -1,7 +1,7 @@
 // Plano do ano: projeção que o usuário preenche na mão. Funções puras.
 // Formato: planos[ano] = { saldo, linhas: [{ id, tipo, nome, valores[12] }] }
 // tipo: "entra" ou um dos GRUPOS da regra (essenciais, desejos, futuro).
-import { MESES, REGRA_PADRAO, calcularMes, deIdx, grupoDaCategoria, idxMes, r2, soma } from "./financas.js";
+import { MESES, REGRA_PADRAO, calcularMes, chavePessoa, deIdx, grupoDaCategoria, idxMes, r2, soma } from "./financas.js";
 
 export const TIPOS_PLANO = [
   { id: "entra", nome: "Entra", titulo: "O que entra", cor: "#0ea5e9", vazio: "Salário, 13º, férias, extras." },
@@ -178,4 +178,23 @@ export function calcularCLT(f) {
     ].map((l) => ({ ...l, tipo: "entra" })),
     adiantado, terco, vendidos, primeira, segunda: r2(L - primeira),
   };
+}
+
+// Os aportes registrados no ano, ao lado do que foi planejado em "Guardar".
+// Com uma linha só, tudo é dela. Com várias, cada aporte vai pra linha de mesmo
+// nome ou de mesmo valor no mês; o que não dá pra saber fica em `soltos`.
+export function guardadoNoAno(plano, d, ano) {
+  const linhas = (plano?.linhas || []).filter((l) => l.tipo === "futuro");
+  const porLinha = Object.fromEntries(linhas.map((l) => [l.id, Array(12).fill(0)]));
+  const meses = DOZE.map((m) => ({ m, plano: soma(linhas, (l) => l.valores[m]), feito: 0 }));
+  let soltos = 0;
+  d.investimentos.filter((a) => Number(a.ano) === ano).forEach((a) => {
+    const m = Number(a.mes), v = Number(a.valor) || 0;
+    meses[m].feito = r2(meses[m].feito + v);
+    const dela = linhas.length === 1 ? linhas[0]
+      : linhas.find((l) => chavePessoa(l.nome) === chavePessoa(a.tipo)) || linhas.find((l) => !porLinha[l.id][m] && Math.abs(l.valores[m] - v) < 0.01);
+    if (dela) porLinha[dela.id][m] = r2(porLinha[dela.id][m] + v);
+    else soltos = r2(soltos + v);
+  });
+  return { meses, porLinha, soltos, feito: soma(meses, (x) => x.feito), plano: soma(meses, (x) => x.plano) };
 }

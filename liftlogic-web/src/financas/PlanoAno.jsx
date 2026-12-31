@@ -1,11 +1,11 @@
 import React, { useMemo, useState } from "react";
-import { Calculator, ChevronLeft, ChevronRight, Pencil, Trash2 } from "lucide-react";
+import { Calculator, Check, ChevronLeft, ChevronRight, Pencil, Trash2 } from "lucide-react";
 import { toast } from "../lib/toast";
 import { askConfirm } from "../lib/confirm";
 import { useTravado } from "../lib/useTravado";
 import { MESES, chavePessoa, fmtBRL, gerarUUID, idxMes, mesCurto, nomeMes, num, paraCampo, r2, soma } from "../lib/financas";
 import {
-  OPCOES_FERIAS, SAIDAS, SUGESTOES, TIPOS_PLANO, anoInicial, calcularCLT, calcularPlano, ehDoCLT, quando, ritmoMeta, rascunhoDoAno, realDoAno, totalLinha, valoresIguais,
+  OPCOES_FERIAS, SAIDAS, SUGESTOES, TIPOS_PLANO, anoInicial, calcularCLT, calcularPlano, ehDoCLT, guardadoNoAno, quando, ritmoMeta, rascunhoDoAno, realDoAno, totalLinha, valoresIguais,
 } from "../lib/planoAno";
 import { ehDosLancamentos, lancamentosDaLinha, planoVivo } from "../lib/contasNoPlano";
 import { apagarLancamentos } from "./apagar";
@@ -30,6 +30,7 @@ export default function PlanoAno({ fin, idxHoje, editar, abrirMes }) {
   const plano = vivo.plano;
   const c = useMemo(() => calcularPlano(plano), [plano]);
   const real = useMemo(() => realDoAno(d, ano, idxHoje, regra), [d, ano, idxHoje, regra]);
+  const guardou = useMemo(() => guardadoNoAno(plano, d, ano), [plano, d, ano]);
   const temPlano = guardado.linhas.length > 0;
   const anterior = planos[ano - 1]?.linhas?.length ? calcularPlano(planoVivo(planos[ano - 1], d, ano - 1, idxHoje, regra).plano) : null;
   const anos = Object.keys(planos).filter((a) => planos[a]?.linhas?.length).map(Number).sort();
@@ -225,18 +226,28 @@ export default function PlanoAno({ fin, idxHoje, editar, abrirMes }) {
               acao={<Botao pequeno tipo="leve" aria-label={`Adicionar em ${t.titulo}`} onClick={() => setLinha({ tipo: t.id })}>+ Adicionar</Botao>}
             >
               {!ls.length && <Vazio>{t.vazio}</Vazio>}
+              {t.id === "futuro" && guardou.plano > 0 && <Guardou g={guardou} cor={t.cor} />}
               {t.id === "entra" && (
                 <Botao pequeno tipo="leve" style={{ width: "100%", marginBottom: 8 }} onClick={() => setClt(true)}><Calculator size={15} /> Calcular salário, férias e 13º</Botao>
               )}
               {ls.map((l) => {
                 const q = quando(l);
                 const dela = ehDosLancamentos(l);
+                const feito = t.id === "futuro" && ls.length > 1 ? soma(guardou.porLinha[l.id] || [], (v) => v) : 0;
                 return (
+                  <React.Fragment key={l.id}>
                   <Linha
-                    key={l.id} nome={l.nome} valor={fmtBRL(totalLinha(l))} extra="no ano" onClick={() => (dela ? setAberta(l) : setLinha(guardado.linhas.find((x) => x.id === l.id)))}
+                    nome={l.nome} valor={fmtBRL(totalLinha(l))} extra="no ano" onClick={() => (dela ? setAberta(l) : setLinha(guardado.linhas.find((x) => x.id === l.id)))}
                     apagado={!totalLinha(l)}
                     detalhe={!totalLinha(l) ? `Já conta em ${vivo.cobertas[l.id] || "seus lançamentos"}` : `${q.varia ? `${q.texto}, o valor muda` : `${q.texto} · ${fmtBRL(q.porMes)}`}${dela ? " · lançado" : ""}`}
                   />
+                  {feito > 0 && (
+                    <div style={{ paddingBottom: 12 }}>
+                      <Barra altura={8} total={Math.max(totalLinha(l), feito)} partes={[{ v: feito, cor: t.cor, nome: "Guardado" }]} />
+                      <div style={{ fontSize: 12, color: COR.sub, marginTop: 5 }}>Já guardou {fmtBRL(feito)}</div>
+                    </div>
+                  )}
+                  </React.Fragment>
                 );
               })}
             </Bloco>
@@ -289,6 +300,36 @@ export default function PlanoAno({ fin, idxHoje, editar, abrirMes }) {
         </Folha>
       )}
     </>
+  );
+}
+
+// Quanto já foi guardado do planejado: o ano numa barra e cada mês numa coluna
+function Guardou({ g, cor }) {
+  const falta = r2(g.plano - g.feito);
+  return (
+    <div style={{ background: COR.campo, borderRadius: 14, padding: 14, margin: "4px 0 12px" }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, marginBottom: 8 }}>
+        <span style={{ fontSize: 13, color: COR.txt2 }}>Já guardou <b style={{ fontSize: 18, color: COR.txt }}>{fmtBRL(g.feito)}</b></span>
+        <b style={{ fontSize: 14, color: "#34d399" }}>{pct(g.feito, g.plano)}%</b>
+      </div>
+      <Barra altura={12} total={Math.max(g.plano, g.feito)} partes={[{ v: g.feito, cor, nome: "Guardado" }]} />
+      <div style={{ fontSize: 13, color: COR.sub, marginTop: 6 }}>{falta > 0 ? `Faltam ${fmtBRL(falta)} pros ${fmtBRL(g.plano)} do ano` : "✓ Bateu o plano do ano"}</div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(12, 1fr)", gap: 4, marginTop: 14 }}>
+        {g.meses.map((x) => {
+          const ok = x.feito > 0 && x.feito >= x.plano - 0.004;
+          return (
+            <div key={x.m} role="img" aria-label={`${MESES[x.m]}: guardou ${fmtBRL(x.feito)} de ${fmtBRL(x.plano)}`} title={`${MESES[x.m]}: ${fmtBRL(x.feito)} de ${fmtBRL(x.plano)}`} style={{ textAlign: "center", minWidth: 0 }}>
+              <div style={{ height: 34, borderRadius: 6, background: COR.trilho, display: "flex", alignItems: "flex-end", overflow: "hidden", position: "relative" }}>
+                <div style={{ width: "100%", height: `${x.feito > 0 ? Math.max(12, Math.min(100, x.plano ? (x.feito / x.plano) * 100 : 100)) : 0}%`, background: cor }} />
+                {ok && <Check size={14} strokeWidth={3} color="#fff" style={{ position: "absolute", inset: 0, margin: "auto" }} />}
+              </div>
+              <span style={{ fontSize: 10, color: x.feito > 0 ? COR.txt : COR.sub, fontWeight: x.feito > 0 ? 700 : 500 }}>{MESES[x.m].slice(0, 3)}</span>
+            </div>
+          );
+        })}
+      </div>
+      {g.soltos > 0 && <div style={{ fontSize: 12, color: COR.sub, marginTop: 10, lineHeight: 1.45 }}>{fmtBRL(g.soltos)} em aportes não têm o nome nem o valor de nenhuma linha abaixo. Contam só no total.</div>}
+    </div>
   );
 }
 
