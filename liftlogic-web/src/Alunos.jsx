@@ -23,7 +23,7 @@ import {
 } from "./lib/profissional";
 import { parsearTreinoTexto } from "./lib/pdfImportarTreino";
 import Dieta from "./Dieta";
-import Manequim from "./Manequim";
+import Corpo3D from "./Corpo3D";
 
 const card = {
   background: "linear-gradient(180deg, #1a2030 0%, #151a24 100%)",
@@ -734,11 +734,11 @@ function CorpoAluno({ alunoId }) {
           {dados.medidas[0] ? `· ${fmtData(dados.medidas[0].data)}` : ""}
         </div>
         {dados.medidas[0] ? (
-          <Manequim
+          <Corpo3D
             sexo={dados.perfil?.sexo}
             alturaCm={dados.perfil?.altura}
             medidas={dados.medidas[0]}
-            anterior={dados.medidas[1] || null}
+            antes={dados.medidas[1] || null}
           />
         ) : (
           <div style={{ fontSize: 13, color: "#7c879b" }}>

@@ -6070,3 +6070,70 @@ input[type="radio"] {
   .fin-grupo { display: block; padding: 6px 12px 6px; font-size: 11px; font-weight: 700; color: #7c879b; }
   .fin-grupo:not(:first-child) { margin-top: 12px; }
 }
+
+/* ══════════════════════════════════════
+   Medidas: corpo em 3D com as medidas em volta
+══════════════════════════════════════ */
+.medidas, .med-lado { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.medidas section { background: #151a24; border: 1px solid #ffffff12; border-radius: 18px; padding: 16px; min-width: 0; text-align: left; }
+.medidas h3 { margin: 0; font-size: 16px; font-weight: 700; color: #f8fafc; }
+.med-corpo { background: radial-gradient(90% 55% at 50% 42%, #23284a 0%, #151a24 75%) !important; }
+.med-corpo header { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 44px; }
+.med-corpo header p { margin: 2px 0 0; font-size: 13px; color: #94a3b8; }
+.med-troca { display: flex; background: #0d1119; border-radius: 12px; padding: 4px; flex-shrink: 0; }
+.med-troca button { min-height: 36px; padding: 0 14px; border: none; border-radius: 9px; background: none; color: #94a3b8; font-size: 13px; font-weight: 700; cursor: pointer; }
+.med-troca button[aria-pressed="true"] { background: #6366f1; color: #fff; }
+
+.corpo3d { position: relative; display: grid; grid-template-columns: 72px minmax(0, 1fr) 72px; height: 430px; margin: 8px 0 14px; }
+.corpo-linhas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.corpo-meio { position: relative; min-width: 0; }
+.corpo-meio canvas { position: absolute; top: 0; left: -40px; width: calc(100% + 80px); height: calc(100% - 26px); touch-action: pan-y; cursor: grab; }
+.corpo-meio canvas:active { cursor: grabbing; }
+.corpo-dica { position: absolute; bottom: 0; left: -60px; right: -60px; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 12px; color: #94a3b8; text-align: center; }
+.corpo-coluna { position: relative; z-index: 1; display: flex; flex-direction: column; justify-content: space-between; padding: 76px 0 60px; pointer-events: none; }
+.corpo-coluna:last-child { padding: 56px 0 132px; }
+.corpo-rotulo { pointer-events: auto; display: flex; flex-direction: column; gap: 1px; width: 100%; padding: 7px 7px; border-radius: 12px; border: 1px solid color-mix(in srgb, var(--cor) 35%, transparent); background: #10141de6; text-align: left; font-family: inherit; }
+button.corpo-rotulo { cursor: pointer; }
+.corpo-rotulo[aria-pressed="true"] { border-color: var(--cor); background: color-mix(in srgb, var(--cor) 20%, #10141d); }
+.corpo-rotulo span { font-size: 11px; font-weight: 600; color: #b6c0d0; }
+.corpo-rotulo b { font-size: 16px; font-weight: 800; color: #f8fafc; line-height: 1.15; white-space: nowrap; }
+.corpo-rotulo small { font-size: 11px; font-weight: 600; color: #94a3b8; }
+.corpo-rotulo i { font-style: normal; font-size: 11px; font-weight: 700; color: #b6c0d0; }
+
+.med-botao { width: 100%; min-height: 48px; border: none; border-radius: 13px; background: #6366f1; color: #fff; font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; cursor: pointer; }
+.med-botao.leve { background: #232a3a; color: #dbe2ee; }
+.med-botao:disabled { opacity: 0.6; }
+.med-acoes { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }
+.med-campos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.med-campos label { display: flex; flex-direction: column; gap: 2px; background: #10141d; border: 1px solid #ffffff12; border-radius: 13px; padding: 10px 12px; margin: 0; }
+.med-campos label:focus-within { border-color: var(--cor); }
+.med-campos b { font-size: 13px; color: #f8fafc; }
+.med-campos small { font-size: 11px; color: #94a3b8; line-height: 1.35; flex: 1; font-weight: 400; }
+.med-campos span { display: flex; align-items: baseline; gap: 4px; color: #94a3b8; font-size: 12px; }
+.med-campos input { flex: 1; min-width: 0; width: 100%; padding: 4px 0; margin: 0; border: none; background: none; box-shadow: none; color: #f8fafc; font-size: 22px; font-weight: 800; outline: none; }
+.med-campos input::placeholder { color: #4b566b; }
+.med-dica { display: flex; gap: 8px; margin: 12px 0; font-size: 12px; line-height: 1.5; color: #94a3b8; }
+.med-dica svg { flex-shrink: 0; margin-top: 2px; }
+.med-chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 12px 0; }
+.med-chips button { min-height: 38px; border-radius: 10px; border: 1px solid #ffffff12; background: #10141d; color: #b6c0d0; font-size: 13px; font-weight: 600; cursor: pointer; }
+.med-chips button[aria-pressed="true"] { border-color: var(--cor); background: color-mix(in srgb, var(--cor) 22%, #10141d); color: #fff; }
+.med-vazio { margin: 0; padding: 22px 0; text-align: center; font-size: 13px; color: #94a3b8; }
+.med-datas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0 6px; }
+.med-datas label { font-size: 12px; color: #94a3b8; margin: 0; }
+.med-datas select { width: 100%; margin-top: 4px; font-size: 14px; padding-left: 10px; }
+.med-linha { display: grid; grid-template-columns: 96px 1fr 52px; align-items: center; gap: 8px; min-height: 42px; border-bottom: 1px solid #ffffff0d; font-size: 13px; color: #b6c0d0; }
+.med-linha:last-child, .med-registro:last-child { border-bottom: none; }
+.med-linha b { color: #f8fafc; font-weight: 600; border-left: 3px solid var(--cor); padding-left: 9px; }
+.med-linha strong { color: #f8fafc; }
+.med-linha em { font-style: normal; font-weight: 700; text-align: right; color: #f8fafc; }
+.med-registro { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #ffffff0d; }
+.med-registro b { display: block; font-size: 13px; color: #f8fafc; }
+.med-registro span { display: block; margin-top: 2px; font-size: 12px; line-height: 1.5; color: #94a3b8; }
+.med-registro button { width: 42px; height: 42px; flex-shrink: 0; border: none; background: none; color: #f87171; display: grid; place-items: center; cursor: pointer; }
+@media (min-width: 900px) {
+  .medidas { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: start; }
+  .medidas > .med-corpo:only-child { grid-column: 1 / -1; }
+  .med-corpo .corpo3d { height: 600px; grid-template-columns: 112px minmax(0, 1fr) 112px; }
+  .corpo-rotulo { padding: 9px 11px; }
+  .corpo-rotulo b { font-size: 21px; }
+}
