@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import { Banknote, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, CreditCard, House, Plus, Receipt, Repeat, Search, Target, TrendingUp, Users, Wallet } from "lucide-react";
+import { Banknote, CalendarDays, CalendarRange, ChevronLeft, ChevronRight, CreditCard, House, PieChart, Plus, Receipt, Repeat, Search, Target, TrendingUp, Users, Wallet } from "lucide-react";
 import { agendarNotificacaoContasPendentes } from "./lib/notifications";
 import { calcularMes, dataLocal, idxDaData, itensDePessoas, nomeMes, resumoPessoas } from "./lib/financas";
 import { useFinancas } from "./financas/useFinancas";
@@ -12,21 +12,24 @@ import CartaoAba from "./financas/CartaoAba";
 import Pessoas from "./financas/Pessoas";
 import Investir from "./financas/Investir";
 import Assinaturas from "./financas/Assinaturas";
-import Planejar, { AjustarRegra } from "./financas/Planejar";
+import Planejar from "./financas/Planejar";
+import Regras from "./financas/Regras";
 import PlanoAno from "./financas/PlanoAno";
 
-// Uma aba pra cada coisa, com o nome dela. `lanca` = o que o botão Lançar abre
+// Uma aba pra cada coisa, com o nome dela. `lanca` = o que o botão Lançar abre.
+// `grupo` só aparece no menu do lado (PC). `soPC`: no celular abre pelo Resumo.
 const ABAS = [
-  { id: "inicio", nome: "Resumo", icone: House, lanca: "gasto" },
+  { id: "inicio", nome: "Resumo", icone: House, lanca: "gasto", grupo: "Dia a dia" },
   { id: "gastos", nome: "Gastos", icone: Banknote, lanca: "gasto", botao: "Lançar gasto" },
   { id: "entradas", nome: "Entradas", icone: Wallet, lanca: "entrada", botao: "Lançar entrada" },
   { id: "contas", nome: "Contas", icone: Receipt, lanca: "conta", botao: "Lançar conta" },
   { id: "cartao", nome: "Cartão", icone: CreditCard, lanca: "cartao", botao: "Lançar compra" },
   { id: "pessoas", nome: "A receber", icone: Users, lanca: "entrada" },
   { id: "assinaturas", nome: "Assinaturas", icone: Repeat, lanca: "gasto" },
-  { id: "investir", nome: "Investir", icone: TrendingUp, lanca: "investimento", botao: "Lançar aporte" },
+  { id: "investir", nome: "Investir", icone: TrendingUp, lanca: "investimento", botao: "Lançar aporte", grupo: "Planejar" },
   { id: "metas", nome: "Metas", icone: Target, lanca: "gasto" },
   { id: "ano", nome: "Ano", icone: CalendarRange, lanca: "gasto" },
+  { id: "regras", nome: "Regras", icone: PieChart, lanca: "gasto", soPC: true },
 ];
 
 export default function SmartPocket({ user }) {
@@ -38,7 +41,6 @@ export default function SmartPocket({ user }) {
   const [aba, setAba] = useState("inicio");
   const [qualCartao, setQualCartao] = useState("todos");
   const [alvo, setAlvo] = useState(null); // o que está sendo lançado/editado
-  const [ajustarRegra, setAjustarRegra] = useState(false);
 
   const m = useMemo(() => calcularMes(d, i, regra), [d, i, regra]);
   const pessoas = useMemo(() => resumoPessoas(itensDePessoas(d, idxHoje, hojeStr)), [d, idxHoje, hojeStr]);
@@ -83,8 +85,8 @@ export default function SmartPocket({ user }) {
   const comum = { fin, m, i, idxHoje, editar, lancar: setAlvo };
 
   return (
-    <div style={{ width: "100%", display: "flex", flexDirection: "column", gap: 14 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, minHeight: 46 }}>
+    <div className="fin">
+      <div className="fin-topo" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 8, minHeight: 46 }}>
         <h2 className="title-divisao" style={{ margin: 0, fontSize: "1.2rem", display: "flex", alignItems: "center", gap: 8 }}>
           <Wallet size={20} color="#818cf8" /> Finanças
         </h2>
@@ -100,25 +102,25 @@ export default function SmartPocket({ user }) {
       </div>
 
       {atualizado === "falhou" && (
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, fontSize: 12, color: COR.aviso }}>
+        <div className="fin-aviso" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10, fontSize: 12, color: COR.aviso }}>
           <span>Sem conexão. Estes são os últimos dados salvos.</span>
           <Botao pequeno tipo="leve" onClick={() => fin.carregar()}>Atualizar</Botao>
         </div>
       )}
 
-      <nav aria-label="Seções de Finanças" style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", gap: 2, background: "#141924", border: "1px solid #ffffff10", borderRadius: 14, padding: 4 }}>
-        {ABAS.map((a) => {
-          const on = aba === a.id;
-          return (
-            <button key={a.id} type="button" aria-current={on ? "page" : undefined} onClick={() => irPara(a.id)} style={{ minWidth: 0, minHeight: 52, border: "none", borderRadius: 10, background: on ? "#6366f1" : "transparent", color: on ? "#fff" : COR.sub, display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 4, fontSize: "clamp(9.5px, 2.9vw, 11px)", letterSpacing: "-0.02em", fontWeight: 700, cursor: "pointer", padding: 0 }}>
+      <nav aria-label="Seções de Finanças" className="fin-menu">
+        {ABAS.map((a) => (
+          <React.Fragment key={a.id}>
+            {a.grupo && <span className="fin-grupo">{a.grupo}</span>}
+            <button type="button" className={a.soPC ? "so-pc" : undefined} aria-current={aba === a.id ? "page" : undefined} onClick={() => irPara(a.id)}>
               <a.icone size={18} />
               {a.nome}
             </button>
-          );
-        })}
+          </React.Fragment>
+        ))}
       </nav>
 
-      <div style={{ display: "flex", gap: 8 }}>
+      <div className="fin-acoes">
         <Botao style={{ flex: 1 }} onClick={() => setAlvo({ tipo: atual.lanca })}>
           <Plus size={18} /> {(!achando && atual.botao) || "Lançar"}
         </Botao>
@@ -127,7 +129,8 @@ export default function SmartPocket({ user }) {
         </Botao>
       </div>
 
-      {aba === "inicio" && <VisaoGeral {...comum} setI={setI} pessoas={pessoas} irPara={irPara} abrirRegra={() => setAjustarRegra(true)} />}
+      <div className="fin-corpo">
+      {aba === "inicio" && <VisaoGeral {...comum} setI={setI} pessoas={pessoas} irPara={irPara} />}
       {achando && <Extrato key="tudo" {...comum} />}
       {aba === "gastos" && <Extrato key="gastos" so="gasto" {...comum} />}
       {aba === "gastos" && <Planejar {...comum} mostra="limites" pessoas={nomes} />}
@@ -139,10 +142,11 @@ export default function SmartPocket({ user }) {
       {aba === "assinaturas" && <Assinaturas {...comum} />}
       {noAno && atualizado === "nao" && <Vazio>Atualizando o plano...</Vazio>}
       {noAno && atualizado !== "nao" && <PlanoAno fin={fin} idxHoje={idxHoje} editar={editar} abrirMes={(mes) => irPara("inicio", { i: mes })} />}
+      {aba === "regras" && (atualizado === "nao" ? <Vazio>Atualizando as regras...</Vazio> : <Regras {...comum} />)}
+      </div>
 
       {alvo?.tipo === "lista" && <ColarLista fin={fin} i={i} idxHoje={idxHoje} alvo={alvo} pessoas={nomes} onFechar={() => setAlvo(null)} />}
       {alvo && alvo.tipo !== "lista" && <Lancar fin={fin} i={i} alvo={alvo} pessoas={nomes} onFechar={() => setAlvo(null)} />}
-      {ajustarRegra && <AjustarRegra fin={fin} renda={m.renda} onFechar={() => setAjustarRegra(false)} />}
     </div>
   );
 }

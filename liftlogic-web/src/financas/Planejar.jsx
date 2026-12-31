@@ -4,7 +4,7 @@ import { toast } from "../lib/toast";
 import { askConfirm } from "../lib/confirm";
 import { useTravado } from "../lib/useTravado";
 import {
-  CATEGORIAS, CORES_CATEGORIA, GRUPOS, INVEST_TIPOS, REGRAS_PRONTAS, chavePessoa, contaPaga, dataBR, dataLocal, deIdx, donoDaMeta, fmtBRL, grupoDaCategoria,
+  CATEGORIAS, CORES_CATEGORIA, INVEST_TIPOS, chavePessoa, contaPaga, dataBR, dataLocal, deIdx, donoDaMeta, fmtBRL,
   idxMes, limparPessoa, mesCurto, nomeMes, num, paraCampo, r2, soma,
 } from "../lib/financas";
 import { metaNoPlano, ritmoMeta } from "../lib/planoAno";
@@ -353,52 +353,6 @@ function Clonar({ fin, i, onFechar }) {
       {OPCOES.map((o) => (
         <Marcar key={o.k} checked={!!sel[o.k]} onChange={(v) => setSel({ ...sel, [o.k]: v })}>{o.nome}: {faltam(o.k).length} pra copiar</Marcar>
       ))}
-    </Folha>
-  );
-}
-
-export function AjustarRegra({ fin, renda, onFechar }) {
-  const [r, setR] = useState(fin.regra);
-  const total = soma(GRUPOS, (g) => r[g.id]);
-  const cats = CATEGORIAS;
-  const salvar = async () => {
-    if (total !== 100) return toast(`A soma tem que dar 100%. Está em ${total}%.`, "error");
-    if (!(await fin.salvarRegra(r))) return;
-    toast("Regra atualizada!", "success");
-    onFechar();
-  };
-  return (
-    <Folha titulo="Sua regra" sub="Quanto da renda vai pra cada parte" onFechar={onFechar} rodape={<Botao style={{ flex: 1 }} disabled={total !== 100} onClick={salvar}>{total === 100 ? "Salvar" : `A soma está em ${total}%`}</Botao>}>
-      <Campo nome="Modelos prontos">
-        <Chips
-          opcoes={REGRAS_PRONTAS.map((x) => ({ id: x.nome, nome: `${x.nome} · ${x.desc}` }))}
-          valor={`${r.essenciais}/${r.desejos}/${r.futuro}`}
-          onChange={(n) => setR({ ...r, ...REGRAS_PRONTAS.find((x) => x.nome === n).v })}
-        />
-      </Campo>
-      {GRUPOS.map((g) => (
-        <div key={g.id} style={{ display: "flex", alignItems: "center", gap: 10, marginTop: 14 }}>
-          <span style={{ flex: 1, fontSize: 14, fontWeight: 600, color: COR.txt }}>
-            <Ponto cor={g.cor} /> {g.nome}
-            <span style={{ display: "block", fontSize: 12, color: COR.sub, fontWeight: 500 }}>{g.dica}{renda > 0 && ` · ${fmtBRL((renda * r[g.id]) / 100)}`}</span>
-          </span>
-          <Botao pequeno tipo="leve" aria-label={`Menos ${g.nome}`} onClick={() => setR({ ...r, [g.id]: Math.max(0, r[g.id] - 5) })}>−</Botao>
-          <b style={{ width: 44, textAlign: "center", color: COR.txt }}>{r[g.id]}%</b>
-          <Botao pequeno tipo="leve" aria-label={`Mais ${g.nome}`} onClick={() => setR({ ...r, [g.id]: Math.min(100, r[g.id] + 5) })}>+</Botao>
-        </div>
-      ))}
-      <Campo nome="O que é essencial pra você" dica="Toque pra trocar. Contas do mês sempre contam como essenciais e aportes sempre como futuro.">
-        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
-          {cats.map((c) => {
-            const on = grupoDaCategoria(c, r) === "essenciais";
-            return (
-              <button key={c} type="button" aria-pressed={on} onClick={() => setR({ ...r, mapa: { ...r.mapa, [c]: on ? "desejos" : "essenciais" } })} style={{ minHeight: 36, padding: "0 12px", borderRadius: 99, border: `1px solid ${on ? "#818cf8" : COR.borda}`, background: on ? "#6366f1" : COR.campo, color: on ? "#fff" : COR.txt2, fontSize: 12, fontWeight: 700, cursor: "pointer" }}>
-                {on ? "✓ " : ""}{c}
-              </button>
-            );
-          })}
-        </div>
-      </Campo>
     </Folha>
   );
 }

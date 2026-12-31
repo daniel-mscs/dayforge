@@ -220,6 +220,8 @@ export const MAPA_PADRAO = {
   Compras: "desejos", Assinaturas: "desejos", Outros: "desejos",
 };
 export const REGRA_PADRAO = { essenciais: 50, desejos: 30, futuro: 20, mapa: {} };
+// A renda que a pessoa fixou nas regras, ou a do próprio mês
+export const rendaDaRegra = (m, regra) => Number(regra.rendaRef) || m.renda;
 export const grupoDaCategoria = (cat, regra) =>
   regra?.mapa?.[cat] || MAPA_PADRAO[cat] || "desejos";
 

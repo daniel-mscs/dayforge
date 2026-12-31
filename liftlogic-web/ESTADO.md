@@ -73,6 +73,7 @@ Rodar o gradlew com `bash`, sem `chmod`, pra não mudar o modo do arquivo no git
 
 ### Abas de Finanças (30/12/2026)
 - Uma aba por coisa, com o nome dela: Resumo, Gastos, Entradas, Contas, Cartão, A receber, Assinaturas, Investir, Metas e Ano. Juntar tudo em Extrato/Planejar deixou confuso: não voltar.
+- No PC (≥1100px com mouse) o menu de Finanças fica do lado, em grupos (`.fin` no `App.css`); no celular continuam as 10 abas em cima. "Regras" (`Regras.jsx`) só aparece no menu do PC; no celular abre pelo Resumo. `regra.rendaRef` fixa a renda; vazio usa a do mês.
 - Resumo = o mês inteiro numa página, no modelo da planilha do Daniel (`MesNaFolha.jsx`): meses em abas, cartão, entradas, contas com quadradinho e gastos.
 - O que é meu e o que é dos outros na fatura (`calcularMes().partes`): compras marcadas + entradas com nome de parente ou marcadas em `regra.partes`. A entrada continua somando; só sai da renda e dos gastos da pessoa.
 - Adiantar parcelas (`src/lib/adiantar.js`) é pra quem lança a fatura inteira em Contas: soma na deste mês e tira das próximas. O mínimo a deixar fica em `regra.deixar`.

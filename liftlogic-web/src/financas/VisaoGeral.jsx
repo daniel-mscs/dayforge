@@ -4,16 +4,17 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { toast } from "../lib/toast";
 import { useTravado } from "../lib/useTravado";
 import {
-  CORES_CATEGORIA, GRUPOS, SEM_DETALHE, calcularMes, dataBR, deIdx, diaFechamentoDe, fmtBRL, idxMes, mesCurto, MESES, nomeMes, num, paraCampo, r2, soma,
+  CORES_CATEGORIA, SEM_DETALHE, calcularMes, dataBR, deIdx, diaFechamentoDe, fmtBRL, idxMes, mesCurto, MESES, nomeMes, num, paraCampo, r2, soma,
 } from "../lib/financas";
 import { cartoesDoMes } from "../lib/adiantar";
 import MesNaFolha from "./MesNaFolha";
+import { Distribuicao } from "./Regras";
 import Repetidos from "./Repetidos";
 import { Barra, Bloco, Botao, Campo, Chips, COR, Folha, Linha, Par, Ponto, Vazio } from "./ui";
 
 const TIPO_NOME = { gasto: "Gasto", conta: "Conta", cartao: "Cartão" };
 
-export default function VisaoGeral({ fin, m, i, idxHoje, pessoas, irPara, setI, lancar, editar, abrirRegra }) {
+export default function VisaoGeral({ fin, m, i, idxHoje, pessoas, irPara, setI, lancar, editar }) {
   const { d, regra } = fin;
   const [detalhe, setDetalhe] = useState(null); // { titulo, filtro, categoria? }
   const [acerto, setAcerto] = useState(null);
@@ -188,42 +189,9 @@ export default function VisaoGeral({ fin, m, i, idxHoje, pessoas, irPara, setI, 
       {/* Regra */}
       <Bloco
         titulo={`Regra ${regra.essenciais}/${regra.desejos}/${regra.futuro}`}
-        acao={<Botao pequeno tipo="leve" onClick={abrirRegra}>Ajustar</Botao>}
+        acao={<Botao pequeno tipo="leve" onClick={() => irPara("regras")}>Abrir regras</Botao>}
       >
-        {m.renda <= 0 ? (
-          <Vazio>Lance sua renda do mês em Entradas pra eu comparar com a regra.</Vazio>
-        ) : (
-          GRUPOS.map((g) => {
-            const meta = r2((m.renda * regra[g.id]) / 100);
-            const usado = m.grupos[g.id];
-            const pc = Math.round((usado / m.renda) * 100);
-            const futuro = g.id === "futuro";
-            const bom = futuro ? usado >= meta : usado <= meta;
-            const resto = Math.abs(meta - usado);
-            return (
-              <button
-                key={g.id}
-                type="button"
-                onClick={() => (futuro ? irPara("investir") : setDetalhe({ titulo: g.nome, filtro: (x) => x.grupo === g.id }))}
-                style={{ width: "100%", background: "none", border: "none", padding: "9px 0", textAlign: "left", cursor: "pointer" }}
-              >
-                <span style={{ display: "flex", justifyContent: "space-between", fontSize: 13, color: COR.txt, fontWeight: 600, marginBottom: 6, gap: 8 }}>
-                  <span style={{ display: "flex", alignItems: "center", gap: 8 }}><Ponto cor={g.cor} /> {g.nome}</span>
-                  <span style={{ fontWeight: 700, whiteSpace: "nowrap" }}>{fmtBRL(usado)}</span>
-                </span>
-                <Barra altura={10} total={Math.max(meta, usado)} partes={[{ v: usado, cor: g.cor, nome: g.nome }]} />
-                <span style={{ display: "block", fontSize: 12, color: COR.sub, marginTop: 5 }}>
-                  {pc}% da renda, alvo {regra[g.id]}% ({fmtBRL(meta)}).{" "}
-                  <b style={{ color: bom ? "#34d399" : futuro ? COR.aviso : COR.ruim }}>
-                    {futuro
-                      ? bom ? "✓ Meta batida" : `Falta guardar ${fmtBRL(resto)}`
-                      : bom ? `✓ Ainda cabem ${fmtBRL(resto)}` : `⚠ Passou ${fmtBRL(resto)}`}
-                  </b>
-                </span>
-              </button>
-            );
-          })
-        )}
+        <Distribuicao m={m} regra={regra} onGrupo={(g) => (g.id === "futuro" ? irPara("investir") : setDetalhe({ titulo: g.nome, filtro: (x) => x.grupo === g.id }))} />
       </Bloco>
 
       {/* 6 meses */}
