@@ -157,13 +157,13 @@ export default function SmartPocket({ user }) {
       {aba === "investir" && <Investir {...comum} user={user} />}
       {aba === "assinaturas" && <Assinaturas {...comum} />}
       {noAno && atualizado === "nao" && <Vazio>Atualizando o plano...</Vazio>}
-      {noAno && atualizado !== "nao" && <PlanoAno fin={fin} idxHoje={idxHoje} editar={editar} abrirMes={(mes) => irPara("inicio", { i: mes })} />}
+      {noAno && atualizado !== "nao" && <PlanoAno fin={fin} idxHoje={idxHoje} editar={editar} lancar={setAlvo} abrirMes={(mes) => irPara("inicio", { i: mes })} />}
       {aba === "regras" && (atualizado === "nao" ? <Vazio>Atualizando as regras...</Vazio> : <Regras {...comum} />)}
       </div>
 
       {receber && <Receber fin={fin} s={receber} onFechar={() => setReceber(null)} />}
       {alvo?.tipo === "lista" && <ColarLista fin={fin} i={i} idxHoje={idxHoje} alvo={alvo} pessoas={nomes} onFechar={() => setAlvo(null)} />}
-      {alvo && alvo.tipo !== "lista" && <Lancar fin={fin} i={i} alvo={alvo} pessoas={nomes} onFechar={() => setAlvo(null)} />}
+      {alvo && alvo.tipo !== "lista" && <Lancar fin={fin} i={alvo.i ?? i} alvo={alvo} pessoas={nomes} onFechar={() => setAlvo(null)} />}
     </div>
   );
 }

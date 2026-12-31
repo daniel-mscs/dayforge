@@ -83,6 +83,7 @@ Rodar o gradlew com `bash`, sem `chmod`, pra não mudar o modo do arquivo no git
 
 ### Guardar e investir no Ano: planejado x guardado
 - `guardadoNoAno` (`lib/planoAno.js`) junta os aportes do ano com as linhas "Guardar" do plano: barra do ano e um quadrinho por mês. Com mais de uma linha, o aporte vai pra de mesmo nome ou de mesmo valor no mês.
+- O que passa num mês cobre o que faltou em outro (`veio`), e `saldo` diz se está adiantado ou atrás. Tocar no mês mostra os aportes dele e registra outro.
 - Em Investir, sem meta própria, a meta do mês é o que o plano manda guardar.
 
 ### Salário: planejado x recebido

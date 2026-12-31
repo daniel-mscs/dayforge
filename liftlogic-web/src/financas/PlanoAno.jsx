@@ -16,7 +16,7 @@ const curto = (v) => Math.round(v).toLocaleString("pt-BR");
 const pct = (v, t) => (t > 0 ? Math.round((v / t) * 100) : 0);
 const TODOS = MESES.map((_, m) => m);
 
-export default function PlanoAno({ fin, idxHoje, editar, abrirMes }) {
+export default function PlanoAno({ fin, idxHoje, editar, lancar, abrirMes }) {
   const { d, planos, regra, colunas } = fin;
   const [ano, setAno] = useState(() => anoInicial(idxHoje));
   const [linha, setLinha] = useState(null);
@@ -30,7 +30,7 @@ export default function PlanoAno({ fin, idxHoje, editar, abrirMes }) {
   const plano = vivo.plano;
   const c = useMemo(() => calcularPlano(plano), [plano]);
   const real = useMemo(() => realDoAno(d, ano, idxHoje, regra), [d, ano, idxHoje, regra]);
-  const guardou = useMemo(() => guardadoNoAno(plano, d, ano), [plano, d, ano]);
+  const guardou = useMemo(() => guardadoNoAno(plano, d, ano, idxHoje), [plano, d, ano, idxHoje]);
   const temPlano = guardado.linhas.length > 0;
   const anterior = planos[ano - 1]?.linhas?.length ? calcularPlano(planoVivo(planos[ano - 1], d, ano - 1, idxHoje, regra).plano) : null;
   const anos = Object.keys(planos).filter((a) => planos[a]?.linhas?.length).map(Number).sort();
@@ -226,7 +226,7 @@ export default function PlanoAno({ fin, idxHoje, editar, abrirMes }) {
               acao={<Botao pequeno tipo="leve" aria-label={`Adicionar em ${t.titulo}`} onClick={() => setLinha({ tipo: t.id })}>+ Adicionar</Botao>}
             >
               {!ls.length && <Vazio>{t.vazio}</Vazio>}
-              {t.id === "futuro" && guardou.plano > 0 && <Guardou g={guardou} cor={t.cor} />}
+              {t.id === "futuro" && guardou.plano > 0 && <Guardou key={ano} g={guardou} cor={t.cor} fin={fin} ano={ano} idxHoje={idxHoje} editar={editar} lancar={lancar} />}
               {t.id === "entra" && (
                 <Botao pequeno tipo="leve" style={{ width: "100%", marginBottom: 8 }} onClick={() => setClt(true)}><Calculator size={15} /> Calcular salário, férias e 13º</Botao>
               )}
@@ -303,8 +303,15 @@ export default function PlanoAno({ fin, idxHoje, editar, abrirMes }) {
   );
 }
 
-// Quanto já foi guardado do planejado: o ano numa barra e cada mês numa coluna
-function Guardou({ g, cor }) {
+// Quanto já foi guardado do planejado: o ano numa barra, cada mês numa coluna e
+// os aportes do mês tocado. O que passa num mês cobre o que faltou em outro.
+function Guardou({ g, cor, fin, ano, idxHoje, editar, lancar }) {
+  const [tocado, setTocado] = useState(null);
+  const mesHoje = idxHoje - idxMes(ano, 0);
+  const sel = tocado ?? g.ate ?? (mesHoje >= 0 && mesHoje < 12 ? mesHoje : 0);
+  const x = g.meses[sel];
+  const aportes = fin.d.investimentos.filter((a) => idxMes(a.ano, a.mes) === idxMes(ano, sel));
+  const dif = r2(x.feito - x.plano);
   const falta = r2(g.plano - g.feito);
   return (
     <div style={{ background: COR.campo, borderRadius: 14, padding: 14, margin: "4px 0 12px" }}>
@@ -314,19 +321,43 @@ function Guardou({ g, cor }) {
       </div>
       <Barra altura={12} total={Math.max(g.plano, g.feito)} partes={[{ v: g.feito, cor, nome: "Guardado" }]} />
       <div style={{ fontSize: 13, color: COR.sub, marginTop: 6 }}>{falta > 0 ? `Faltam ${fmtBRL(falta)} pros ${fmtBRL(g.plano)} do ano` : "✓ Bateu o plano do ano"}</div>
+      {g.ate !== null && falta > 0 && (
+        <div style={{ fontSize: 13, fontWeight: 700, marginTop: 4, lineHeight: 1.45, color: g.saldo < 0 ? COR.aviso : "#34d399" }}>
+          {g.saldo > 0 ? `${fmtBRL(g.saldo)} adiantado. Já cobre parte de outro mês.` : g.saldo < 0 ? `Até ${MESES[g.ate]}, faltam ${fmtBRL(-g.saldo)}. Dá pra completar em qualquer mês.` : `✓ Em dia até ${MESES[g.ate]}`}
+        </div>
+      )}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(12, 1fr)", gap: 4, marginTop: 14 }}>
-        {g.meses.map((x) => {
-          const ok = x.feito > 0 && x.feito >= x.plano - 0.004;
+        {g.meses.map((q) => {
+          const ok = q.plano > 0 ? q.feito + q.veio >= q.plano - 0.004 : q.feito > 0;
+          const alto = (v) => (v > 0 ? `${Math.max(10, Math.min(100, q.plano ? (v / q.plano) * 100 : 100))}%` : 0);
+          const on = q.m === sel;
           return (
-            <div key={x.m} role="img" aria-label={`${MESES[x.m]}: guardou ${fmtBRL(x.feito)} de ${fmtBRL(x.plano)}`} title={`${MESES[x.m]}: ${fmtBRL(x.feito)} de ${fmtBRL(x.plano)}`} style={{ textAlign: "center", minWidth: 0 }}>
-              <div style={{ height: 34, borderRadius: 6, background: COR.trilho, display: "flex", alignItems: "flex-end", overflow: "hidden", position: "relative" }}>
-                <div style={{ width: "100%", height: `${x.feito > 0 ? Math.max(12, Math.min(100, x.plano ? (x.feito / x.plano) * 100 : 100)) : 0}%`, background: cor }} />
+            <button
+              key={q.m} type="button" aria-pressed={on} onClick={() => setTocado(q.m)}
+              aria-label={`Guardado em ${MESES[q.m]}: ${fmtBRL(q.feito)} de ${fmtBRL(q.plano)}${q.veio > 0 ? `, mais ${fmtBRL(q.veio)} que sobrou de outro mês` : ""}`}
+              style={{ minWidth: 0, padding: 0, border: "none", background: "none", textAlign: "center", cursor: "pointer" }}
+            >
+              <span style={{ height: 44, borderRadius: 6, background: COR.trilho, display: "flex", flexDirection: "column", justifyContent: "flex-end", overflow: "hidden", position: "relative", boxShadow: on ? "0 0 0 2px #a5b4fc" : "none" }}>
+                <span style={{ height: alto(q.veio), background: cor, opacity: 0.5 }} />
+                <span style={{ height: alto(q.feito), flexShrink: 0, background: cor }} />
                 {ok && <Check size={14} strokeWidth={3} color="#fff" style={{ position: "absolute", inset: 0, margin: "auto" }} />}
-              </div>
-              <span style={{ fontSize: 10, color: x.feito > 0 ? COR.txt : COR.sub, fontWeight: x.feito > 0 ? 700 : 500 }}>{MESES[x.m].slice(0, 3)}</span>
-            </div>
+              </span>
+              <span style={{ display: "block", marginTop: 4, fontSize: 10, color: on || q.feito > 0 ? COR.txt : COR.sub, fontWeight: on ? 800 : 500 }}>{MESES[q.m].slice(0, 3)}</span>
+            </button>
           );
         })}
+      </div>
+      {g.meses.some((q) => q.veio > 0) && <div style={{ fontSize: 12, color: COR.sub, marginTop: 8 }}>Verde mais fraco: veio do que passou em outro mês.</div>}
+      <div style={{ marginTop: 12 }}>
+        <Par forte nome={MESES[sel]} valor={`${fmtBRL(x.feito)} de ${fmtBRL(x.plano)}`} />
+        {x.feito > 0 && dif !== 0 && <div style={{ fontSize: 12, color: dif > 0 ? "#34d399" : COR.sub, marginBottom: 6 }}>{dif > 0 ? `${fmtBRL(dif)} a mais que o planejado` : x.veio >= -dif ? "O que faltou já foi coberto por outro mês" : `Faltam ${fmtBRL(-dif - x.veio)} neste mês`}</div>}
+        {aportes.map((a) => (
+          <Linha
+            key={a.id} nome={a.tipo} valor={fmtBRL(a.valor)} onClick={() => editar("investimento", a)}
+            onApagar={() => apagarLancamentos(fin, [{ tipo: "investimento", x: a }], `Apagar o aporte de ${fmtBRL(a.valor)}?`)}
+          />
+        ))}
+        <Botao pequeno tipo="leve" cor="#10b981" style={{ width: "100%", marginTop: 8 }} onClick={() => lancar({ tipo: "investimento", i: idxMes(ano, sel) })}>+ Registrar aporte em {MESES[sel]}</Botao>
       </div>
       {g.soltos > 0 && <div style={{ fontSize: 12, color: COR.sub, marginTop: 10, lineHeight: 1.45 }}>{fmtBRL(g.soltos)} em aportes não têm o nome nem o valor de nenhuma linha abaixo. Contam só no total.</div>}
     </div>

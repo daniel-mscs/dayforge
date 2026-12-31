@@ -183,7 +183,9 @@ export function calcularCLT(f) {
 // Os aportes registrados no ano, ao lado do que foi planejado em "Guardar".
 // Com uma linha só, tudo é dela. Com várias, cada aporte vai pra linha de mesmo
 // nome ou de mesmo valor no mês; o que não dá pra saber fica em `soltos`.
-export function guardadoNoAno(plano, d, ano) {
+// O que passa do plano num mês cobre o que faltou em outro, do primeiro em diante
+// (`veio`). `saldo` = guardado menos planejado até `ate`, o último mês que conta.
+export function guardadoNoAno(plano, d, ano, idxHoje) {
   const linhas = (plano?.linhas || []).filter((l) => l.tipo === "futuro");
   const porLinha = Object.fromEntries(linhas.map((l) => [l.id, Array(12).fill(0)]));
   const meses = DOZE.map((m) => ({ m, plano: soma(linhas, (l) => l.valores[m]), feito: 0 }));
@@ -196,5 +198,13 @@ export function guardadoNoAno(plano, d, ano) {
     if (dela) porLinha[dela.id][m] = r2(porLinha[dela.id][m] + v);
     else soltos = r2(soltos + v);
   });
-  return { meses, porLinha, soltos, feito: soma(meses, (x) => x.feito), plano: soma(meses, (x) => x.plano) };
+  let extra = soma(meses, (x) => Math.max(0, r2(x.feito - x.plano)));
+  meses.forEach((x) => {
+    x.veio = r2(Math.min(extra, Math.max(0, x.plano - x.feito)));
+    extra = r2(extra - x.veio);
+  });
+  const conta = meses.filter((x) => x.feito > 0 || (x.plano > 0 && idxMes(ano, x.m) < idxHoje));
+  const ate = conta.length ? conta.at(-1).m : null;
+  const saldo = ate === null ? 0 : r2(soma(meses.slice(0, ate + 1), (x) => x.feito) - soma(meses.slice(0, ate + 1), (x) => x.plano));
+  return { meses, porLinha, soltos, ate, saldo, feito: soma(meses, (x) => x.feito), plano: soma(meses, (x) => x.plano) };
 }
