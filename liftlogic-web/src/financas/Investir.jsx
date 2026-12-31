@@ -58,6 +58,7 @@ export default function Investir({ user, fin, m, i, lancar, editar }) {
             <Linha key={a.id} icone={<TrendingUp size={16} />} cor="#10b981" nome={a.tipo} valor={fmtBRL(a.valor)} onClick={() => editar("investimento", a)} onApagar={() => apagarLancamentos(fin, [{ tipo: "investimento", x: a }], `Apagar o aporte de ${fmtBRL(a.valor)}?`)} />
           ))}
         </div>
+        <Par nome={`Sobra em ${nomeMes(i)} pra aportar`} valor={fmtBRL(Math.max(0, m.livre))} cor={m.livre > 0 ? "#34d399" : undefined} />
         <Botao tipo="leve" cor="#10b981" style={{ width: "100%", marginTop: 10 }} onClick={() => lancar({ tipo: "investimento" })}>+ Registrar aporte</Botao>
       </Bloco>
 

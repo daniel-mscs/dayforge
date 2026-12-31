@@ -150,25 +150,24 @@ export default function PlanoAno({ fin, idxHoje, editar, abrirMes }) {
           ) : null}
           <div style={{ marginTop: 12, borderTop: "1px solid #ffffff10", paddingTop: 10 }}>
             <div style={{ fontSize: 14, fontWeight: 700, color: COR.txt }}>{MESES[sel]}{mesSel === null && " (o mês mais apertado)"}</div>
-            <Par nome={sel === 0 ? "Já tinha no começo do ano" : `Veio de ${MESES[sel - 1]}`} valor={fmtBRL(antes)} cor={antes < 0 ? COR.ruim : undefined} />
             {TIPOS_PLANO.map((t) => (
               <React.Fragment key={t.id}>
-                <Par nome={<><Ponto cor={t.cor} /> {t.titulo}</>} valor={`${t.id === "entra" ? "" : "− "}${fmtBRL(x[t.id])}`} />
+                <Par nome={<><Ponto cor={t.cor} /> {t.titulo}</>} valor={`${t.id === "entra" ? "" : "− "}${fmtBRL(t.id === "entra" ? antes + x.entra : x[t.id])}`} />
+                {t.id === "entra" && antes !== 0 && (
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 12, color: antes < 0 ? COR.ruim : COR.sub, padding: "0 0 4px 17px" }}>
+                    <span>{antes < 0 ? "Faltou" : "Sobra"} de {MESES[(sel + 11) % 12]}</span><span>{fmtBRL(antes)}</span>
+                  </div>
+                )}
                 {/* O que só acontece em alguns meses é o que explica o mês diferente */}
                 {plano.linhas.filter((l) => l.tipo === t.id && l.valores[sel] > 0 && (t.id === "entra" || l.valores.some((v) => !v))).map((l) => (
                   <div key={l.id} style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 12, color: COR.sub, padding: "0 0 4px 17px" }}>
                     <span>{l.nome}</span><span>{fmtBRL(l.valores[sel])}</span>
                   </div>
                 ))}
-                {t.id === "entra" && antes > 0 && x.entra > 0 && (
-                  <div style={{ display: "flex", justifyContent: "space-between", gap: 10, fontSize: 12, fontWeight: 700, color: COR.txt2, padding: "0 0 6px 17px" }}>
-                    <span>Total pra usar no mês, com o que já tinha</span><span>{fmtBRL(antes + x.entra)}</span>
-                  </div>
-                )}
               </React.Fragment>
             ))}
-            <Par forte nome={x.sobra < 0 ? "Falta no mês" : "Sobra no mês"} valor={fmtBRL(Math.abs(x.sobra))} cor={x.sobra < 0 ? COR.ruim : "#34d399"} />
-            <Par nome="Na conta no fim do mês" valor={fmtBRL(x.acumulado)} cor={x.acumulado < 0 ? COR.ruim : undefined} />
+            <Par forte nome={`${x.acumulado < 0 ? "Falta" : "Sobra"} em ${MESES[sel]}`} valor={fmtBRL(Math.abs(x.acumulado))} cor={x.acumulado < 0 ? COR.ruim : "#34d399"} />
+            <p style={{ margin: "2px 0 0", fontSize: 12, color: COR.sub }}>Só com o que entra e sai em {MESES[sel]}: {fmtBRL(x.sobra)}.</p>
             <Botao tipo="leve" style={{ width: "100%", marginTop: 8 }} onClick={() => abrirMes(idxMes(ano, sel))}>Abrir {MESES[sel]} pra ver e mudar</Botao>
           </div>
           <details style={{ marginTop: 6 }}>

@@ -3,9 +3,9 @@ import { Check } from "lucide-react";
 import { toast } from "../lib/toast";
 import { useTravado } from "../lib/useTravado";
 import { cartoesDoMes, planoDeAdiantar, podeAdiantar, proximasFaturas } from "../lib/adiantar";
-import { contaPaga, dataLocal, deIdx, ehSobra, fmtBRL, mesCurto, nomeMes, num, pagamentoDeFatura, paraCampo, r2, soma, valorConta } from "../lib/financas";
+import { contaPaga, dataLocal, deIdx, fmtBRL, mesCurto, nomeMes, num, pagamentoDeFatura, paraCampo, r2, soma, valorConta } from "../lib/financas";
 import { apagarLancamentos } from "./apagar";
-import { Bloco, Botao, Campo, Chips, COR, Divisao, Folha, Linha, Lixeira, Par, Valor, Vazio } from "./ui";
+import { Bloco, Botao, Campo, Chips, COR, Divisao, Folha, Linha, LinhaSobra, Lixeira, Par, Valor, Vazio } from "./ui";
 
 // O mês inteiro numa página, como numa planilha: entradas, contas, cartão e gastos
 export default function MesNaFolha({ fin, m, i, lancar, editar }) {
@@ -74,10 +74,11 @@ export default function MesNaFolha({ fin, m, i, lancar, editar }) {
         )}
       </Bloco>
 
-      <Bloco titulo={titulo("Entradas", m.totalEntradas)} acao={mais("entrada", "entrada")}>
-        {!m.entradas.length && <Vazio>Salário, o que te pagam, bônus.</Vazio>}
+      <Bloco titulo={titulo("Entradas", m.entrou)} acao={mais("entrada", "entrada")}>
+        <LinhaSobra m={m} />
+        {!m.entradas.length && !m.sobraAuto && <Vazio>Salário, o que te pagam, bônus.</Vazio>}
         {m.entradas.map((e) => (
-          <Linha key={e.id} nome={e.nome} detalhe={ehSobra(e.nome) ? "Já tinha, não soma de novo" : null} valor={fmtBRL(e.valor)} onClick={() => editar("entrada", e)} onApagar={() => apagar("entrada", e, e.nome)} />
+          <Linha key={e.id} nome={e.nome} valor={fmtBRL(e.valor)} onClick={() => editar("entrada", e)} onApagar={() => apagar("entrada", e, e.nome)} />
         ))}
       </Bloco>
 

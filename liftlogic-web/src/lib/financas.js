@@ -447,6 +447,9 @@ export function calcularMes(d, i, regra = REGRA_PADRAO) {
     destinos, categorias, grupos,
     totalEntradas, reembolsos, renda: r2(totalEntradas - reembolsos - deOutros), totalInvest, partes, deOutros,
     totalCartao, meuCartao, outrosCartao: r2(totalCartao - meuCartao),
+    // A sobra do mês anterior entra como entrada. sobraAuto = o que veio e ainda não está na lista
+    entrou: r2(trazido + totalEntradas),
+    sobraAuto: r2(trazido - soma(entradas.filter((e) => ehSobra(e.nome)), (e) => e.valor)),
     totalPendente, faltaFatura, saiu, trazido, naConta, aindaSai,
     livre: r2(naConta - aindaSai),
     totalMeu: soma(destinos, (x) => x.valor),

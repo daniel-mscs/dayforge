@@ -117,8 +117,7 @@ export default function VisaoGeral({ fin, m, i, idxHoje, pessoas, irPara, setI, 
               : "Depois de pagar tudo que está lançado."}
         </div>
         <div style={{ marginTop: 12, borderTop: "1px solid #ffffff10", paddingTop: 6 }}>
-          <Par nome="Já tinha antes" valor={fmtBRL(m.trazido)} />
-          <Par nome="Entrou" valor={`+ ${fmtBRL(m.totalEntradas)}`} onClick={() => irPara("entradas")} />
+          <Par nome="Entrou" valor={m.entrou < 0 ? fmtBRL(m.entrou) : `+ ${fmtBRL(m.entrou)}`} onClick={() => irPara("entradas")} />
           <Par nome={m.partes.length ? <>Cartão <span style={{ fontSize: 12, color: COR.sub }}>seu {fmtBRL(r2(totalCartao - soma(m.partes, (p) => p.valor)))}</span></> : "Cartão"} valor={`− ${fmtBRL(totalCartao)}`} />
           <Par nome="Contas e gastos" valor={`− ${fmtBRL(r2(m.saiu + m.aindaSai - totalCartao - m.totalInvest))}`} />
           {m.totalInvest > 0 && <Par nome="Investi" valor={`− ${fmtBRL(m.totalInvest)}`} onClick={() => irPara("investir")} />}

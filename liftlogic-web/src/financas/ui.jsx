@@ -1,7 +1,7 @@
 import React, { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { X, Trash2 } from "lucide-react";
-import { chavePessoa, fmtBRL, limparPessoa, r2, soma } from "../lib/financas";
+import { chavePessoa, ehSobra, fmtBRL, limparPessoa, nomeMes, r2, soma } from "../lib/financas";
 
 export const COR = {
   txt: "#f8fafc", txt2: "#cbd5e1", sub: "#94a3b8", fraco: "#7c879b",
@@ -110,6 +110,21 @@ export function Barra({ partes, total, altura = 10 }) {
         partes.filter((p) => p.v > 0).map((p, i) => (
           <div key={i} title={p.nome} style={{ width: `${Math.min(100, (p.v / t) * 100)}%`, minWidth: 3, background: p.cor, borderRadius: 3 }} />
         ))}
+    </div>
+  );
+}
+
+// A sobra do mês anterior na lista de entradas, quando não foi lançada à mão
+export function LinhaSobra({ m }) {
+  if (!m.sobraAuto) return null;
+  const lancada = m.entradas.some((e) => ehSobra(e.nome));
+  return (
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, minHeight: 52 }}>
+      <span style={{ fontSize: 14, fontWeight: 600, color: COR.txt }}>
+        {lancada ? "Acerto do saldo" : `${m.sobraAuto > 0 ? "Sobra" : "Faltou"} de ${nomeMes(m.i - 1)}`}
+        <span style={{ display: "block", fontSize: 12, fontWeight: 400, color: COR.sub, marginTop: 2 }}>Vem sozinha do mês anterior</span>
+      </span>
+      <b style={{ fontSize: 14, whiteSpace: "nowrap", color: m.sobraAuto < 0 ? COR.ruim : "#34d399" }}>{m.sobraAuto < 0 ? "− " : "+ "}{fmtBRL(Math.abs(m.sobraAuto))}</b>
     </div>
   );
 }

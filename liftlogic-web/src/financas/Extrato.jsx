@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Banknote, CreditCard, HandCoins, Receipt, Search, TrendingUp, Wallet } from "lucide-react";
 import { CORES_CATEGORIA, contaPaga, dataBR, ehSobra, fmtBRL, idxDaData, idxMes, dataLocal, nomeMes, pagamentoDeFatura, soma, valorConta } from "../lib/financas";
 import { apagarLancamentos } from "./apagar";
-import { Bloco, Botao, Chips, COR, Etiqueta, Linha, Marcar, Par, Vazio } from "./ui";
+import { Bloco, Botao, Chips, COR, Etiqueta, Linha, LinhaSobra, Marcar, Par, Vazio } from "./ui";
 
 const TIPOS = {
   entrada: { nome: "Entradas", icone: Wallet, cor: "#10b981", sinal: 1 },
@@ -57,7 +57,8 @@ export default function Extrato({ fin, m, i, so, editar }) {
       grupos.get(k).push(l);
     });
 
-  const entrou = soma(lista.filter((l) => l.tipo === "entrada" && !ehSobra(l.nome)), (l) => l.valor);
+  // Em vários meses a sobra de um já está na do outro: aí não soma
+  const entrou = soma(lista.filter((l) => l.tipo === "entrada" && !((todosMeses && q) && ehSobra(l.nome))), (l) => l.valor);
   // Com as compras do cartão na lista, somar também o pagamento da fatura contaria 2x
   const ehFatura = (l) => (l.tipo === "conta" || l.tipo === "gasto") && !!pagamentoDeFatura(l.nome, d.cartoes);
   const temFatura = filtro === "tudo" && lista.some(ehFatura) && lista.some((l) => l.tipo === "cartao");
@@ -83,9 +84,8 @@ export default function Extrato({ fin, m, i, so, editar }) {
     <Bloco>
       {so === "entrada" && (
         <div style={{ borderBottom: "1px solid #ffffff10", paddingBottom: 8, marginBottom: 14 }}>
-          <Par nome="Já tinha antes" valor={fmtBRL(m.trazido)} />
-          <Par nome={`Entrou em ${nomeMes(i)}`} valor={`+ ${fmtBRL(m.totalEntradas)}`} />
-          <Par forte nome={<b style={{ color: COR.txt }}>Total pra usar</b>} valor={fmtBRL(m.trazido + m.totalEntradas)} cor="#34d399" />
+          <Par forte nome={<b style={{ color: COR.txt }}>Entrou em {nomeMes(i)}</b>} valor={fmtBRL(m.entrou)} cor={m.entrou < 0 ? COR.ruim : "#34d399"} />
+          <LinhaSobra m={m} />
         </div>
       )}
       <div style={{ position: "relative" }}>
@@ -145,7 +145,7 @@ export default function Extrato({ fin, m, i, so, editar }) {
                 nome={l.nome}
                 detalhe={
                   <>
-                    {[!so && t.nome.replace(/s$/, ""), l.cat, l.x.total_parcelas > 1 && `${l.x.parcela_atual}/${l.x.total_parcelas}`, pendente && "falta pagar", l.x.repetido && "repetido, não soma", l.tipo === "entrada" && ehSobra(l.nome) && "saldo do começo do mês"].filter(Boolean).join(" · ")}
+                    {[!so && t.nome.replace(/s$/, ""), l.cat, l.x.total_parcelas > 1 && `${l.x.parcela_atual}/${l.x.total_parcelas}`, pendente && "falta pagar", l.x.repetido && "repetido, não soma"].filter(Boolean).join(" · ")}
                     {l.x.pessoa && <> <Etiqueta>{l.x.pessoa}</Etiqueta></>}
                   </>
                 }

@@ -1068,7 +1068,7 @@ export default function PerfilTab({
             <div className="ajuda-body">
               <strong>Resumo</strong>
               <p>
-                O que você já tinha, o que entrou, o que saiu, o que falta pagar e quanto sobra. Toque em uma linha pra ir até ela. Se o saldo não bater com o banco, use "Acertar saldo".
+                O que entrou (com a sobra do mês anterior), o que saiu, o que falta pagar e quanto sobra. Toque em uma linha pra ir até ela. Se o saldo não bater com o banco, use "Acertar saldo".
               </p>
             </div>
           </div>

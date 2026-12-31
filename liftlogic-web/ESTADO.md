@@ -82,7 +82,7 @@ Rodar o gradlew com `bash`, sem `chmod`, pra não mudar o modo do arquivo no git
 
 ### Regras que saíram da revisão geral (29/12/2026)
 - Dinheiro que a pessoa recebe todo mês de alguém pode ser lançado como **entrada**. "Emprestei" é só pra cobrar: não soma no que entra. O Lançar da aba Pessoas abre em Entrada.
-- "Sobra", "Saldo anterior" etc. lançados como entrada valem como o saldo do começo daquele mês (`ehSobra`), não como renda.
+- "Sobra", "Saldo anterior" etc. lançados como entrada valem como o saldo do começo daquele mês (`ehSobra`), não como renda. Na tela a sobra aparece dentro de Entradas e soma no total (`m.entrou`), lançada ou automática (`LinhaSobra`). O Daniel pediu: não separar em "já tinha".
 - Gasto sem dia que também está em Contas no mesmo mês é marcado `repetido` (`marcarRepetidos`): aparece no Extrato e não soma. Quem apaga é a pessoa, no plano do ano.
 - Gravação usa `src/lib/salvou.js` (Finanças tem o próprio aviso em `useFinancas`): se falhar, avisa e a tela não finge que salvou.
 - Falha de rede não é "sem dados": não abrir cadastro nem perfil vazio, porque salvar por cima apaga o que existe.
