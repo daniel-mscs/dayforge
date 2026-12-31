@@ -300,8 +300,12 @@ export function useFinancas(user) {
   const salvarDia = (id, dia) => salvarNaRegra("dias", id, dia);
   // A entrada com esse nome é a parte da pessoa no cartão?
   const salvarParte = (nome, sim) => salvarNaRegra("partes", chavePessoa(nome), sim ? "sim" : "nao");
-  // Aporte com dinheiro que não passou pelo mês (freela, extra)
-  const salvarDeFora = (id, sim) => salvarNaRegra("deFora", id, sim ? "sim" : null);
+  // Aportes que não saem da sobra do mês: já tinham saído da conta ou são de freela
+  const salvarDeFora = (ids, sim) => {
+    const deFora = { ...regraRef.current.deFora };
+    ids.forEach((id) => (sim ? (deFora[id] = "sim") : delete deFora[id]));
+    return salvarRegra({ ...regraRef.current, deFora });
+  };
   const salvarRecebido = (id, r) => salvarNaRegra("recebidos", id, r);
   const salvarQuinto = (nome, sim) => salvarNaRegra("quinto", chavePessoa(nome), sim ? "sim" : "nao");
   // Pra não sugerir de novo uma assinatura que a pessoa cancelou

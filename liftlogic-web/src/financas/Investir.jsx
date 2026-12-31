@@ -60,7 +60,7 @@ export default function Investir({ user, fin, m, i, lancar, editar }) {
         <div style={{ marginTop: 12 }}>
           {m.investimentos.length === 0 && <Vazio>Nenhum aporte em {nomeMes(i)}.</Vazio>}
           {m.investimentos.map((a) => (
-            <Linha key={a.id} icone={<TrendingUp size={16} />} cor="#10b981" nome={a.tipo} detalhe={a.deFora && "Freela ou extra, não sai da sobra"} valor={fmtBRL(a.valor)} onClick={() => editar("investimento", a)} onApagar={() => apagarLancamentos(fin, [{ tipo: "investimento", x: a }], `Apagar o aporte de ${fmtBRL(a.valor)}?`)} />
+            <Linha key={a.id} icone={<TrendingUp size={16} />} cor="#10b981" nome={a.tipo} detalhe={a.deFora && "Não desconta da sobra"} valor={fmtBRL(a.valor)} onClick={() => editar("investimento", a)} onApagar={() => apagarLancamentos(fin, [{ tipo: "investimento", x: a }], `Apagar o aporte de ${fmtBRL(a.valor)}?`)} />
           ))}
         </div>
         <Par nome={`Sobra em ${nomeMes(i)} pra aportar`} valor={fmtBRL(Math.max(0, m.livre))} cor={m.livre > 0 ? "#34d399" : undefined} />

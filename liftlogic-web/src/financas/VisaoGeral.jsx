@@ -14,6 +14,16 @@ import { Barra, Bloco, Botao, Campo, Chips, COR, Folha, Linha, Par, Ponto, Vazio
 
 const TIPO_NOME = { gasto: "Gasto", conta: "Conta", cartao: "Cartão" };
 
+function Aporte({ texto, botao, onClick }) {
+  const [clicar, ocupado] = useTravado(onClick);
+  return (
+    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 6, padding: "2px 0 8px", fontSize: 12, color: COR.sub, lineHeight: 1.4 }}>
+      <span>{texto}</span>
+      <Botao pequeno tipo="leve" disabled={ocupado} style={{ flexShrink: 0 }} onClick={clicar}>{botao}</Botao>
+    </div>
+  );
+}
+
 export default function VisaoGeral({ fin, m, i, idxHoje, pessoas, irPara, setI, lancar, editar }) {
   const { d, regra } = fin;
   const [detalhe, setDetalhe] = useState(null); // { titulo, filtro, categoria? }
@@ -122,6 +132,12 @@ export default function VisaoGeral({ fin, m, i, idxHoje, pessoas, irPara, setI, 
           <Par nome={m.partes.length ? <>Cartão <span style={{ fontSize: 12, color: COR.sub }}>seu {fmtBRL(r2(totalCartao - soma(m.partes, (p) => p.valor)))}</span></> : "Cartão"} valor={`− ${fmtBRL(totalCartao)}`} />
           <Par nome="Contas e gastos" valor={`− ${fmtBRL(r2(m.saiu + m.aindaSai - totalCartao - m.investDaRenda))}`} />
           {m.investDaRenda > 0 && <Par nome="Investi" valor={`− ${fmtBRL(m.investDaRenda)}`} onClick={() => irPara("investir")} />}
+          {m.investDaRenda > 0 && (
+            <Aporte texto={`Esses ${fmtBRL(m.investDaRenda)} já tinham saído da sua conta?`} botao="Já saiu, não descontar" onClick={() => fin.salvarDeFora(m.investimentos.map((x) => x.id), true)} />
+          )}
+          {m.totalInvest > m.investDaRenda && (
+            <Aporte texto={`${fmtBRL(r2(m.totalInvest - m.investDaRenda))} investidos sem descontar da sobra.`} botao="Descontar" onClick={() => fin.salvarDeFora(m.investimentos.map((x) => x.id), false)} />
+          )}
           <Par forte nome={<b style={{ color: COR.txt }}>{m.livre >= 0 ? "Sobra" : "Falta"}</b>} valor={fmtBRL(m.livre)} cor={m.livre >= 0 ? "#34d399" : COR.ruim} />
           {ehAtual && <Par nome="Na conta agora (estimado)" valor={fmtBRL(m.naConta)} />}
         </div>

@@ -390,7 +390,7 @@ export function calcularMes(d, i, regra = REGRA_PADRAO) {
   const totalEntradas = soma(entradas.filter((e) => !ehSobra(e.nome)), (e) => e.valor);
   const reembolsos = soma(entradas.filter(ehReembolso), (e) => e.valor);
   const totalInvest = soma(investimentos, (x) => x.valor);
-  // Freela que foi direto pro investimento não passou pelo dinheiro do mês
+  // Aporte que já tinha saído da conta, ou de freela, não sai do dinheiro do mês
   const investDaRenda = soma(investimentos.filter((x) => !x.deFora), (x) => x.valor);
   const pendentes = contas.filter((c) => !contaPaga(c));
   const totalPendente = soma(pendentes, (c) => c.planejado);
@@ -440,7 +440,7 @@ export function calcularMes(d, i, regra = REGRA_PADRAO) {
   const grupos = {
     essenciais: soma(destinos.filter((x) => x.grupo === "essenciais"), (x) => x.valor),
     desejos: soma(destinos.filter((x) => x.grupo === "desejos"), (x) => x.valor),
-    futuro: investDaRenda,
+    futuro: totalInvest,
   };
 
   const trazido = saldoTrazido(d, i);

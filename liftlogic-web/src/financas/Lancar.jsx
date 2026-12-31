@@ -173,7 +173,7 @@ export default function Lancar({ fin, i, alvo, pessoas, onFechar }) {
     if (tipo === "entrada" && ehParte !== ehParteDeOutro(f.nome, regra.partes)) await fin.salvarParte(f.nome, ehParte);
     if (tipo === "entrada" && ehQuinto !== ehSalario(f.nome, regra.quinto)) await fin.salvarQuinto(f.nome, ehQuinto);
     const idAporte = tipo === "investimento" && (item?.id || ok[0]?.id);
-    if (idAporte && f.deFora !== !!item?.deFora) await fin.salvarDeFora(idAporte, f.deFora);
+    if (idAporte && f.deFora !== !!item?.deFora) await fin.salvarDeFora([idAporte], f.deFora);
     if (ok !== "avisado") toast(item ? "Atualizado!" : "Lançado!", "success");
     onFechar();
   });
@@ -230,7 +230,7 @@ export default function Lancar({ fin, i, alvo, pessoas, onFechar }) {
             valor={f.invest}
             onChange={(v) => set({ invest: v })}
           />
-          <Marcar checked={f.deFora} onChange={(v) => set({ deFora: v })}>Dinheiro de freela ou extra: não desconta da sobra do mês</Marcar>
+          <Marcar checked={f.deFora} onChange={(v) => set({ deFora: v })}>Já saiu da minha conta ou é de freela: não desconta da sobra</Marcar>
         </Campo>
       ) : (
         <Campo nome={{ divida: "Motivo (opcional)", entrada: "De onde veio", conta: "Nome da conta", cartao: "O que foi comprado" }[tipo] || "O que foi"}>

@@ -85,7 +85,7 @@ Rodar o gradlew com `bash`, sem `chmod`, pra não mudar o modo do arquivo no git
 - `guardadoNoAno` (`lib/planoAno.js`) junta os aportes do ano com as linhas "Guardar" do plano: barra do ano e um quadrinho por mês. Com mais de uma linha, o aporte vai pra de mesmo nome ou de mesmo valor no mês.
 - O que passa num mês cobre o que faltou em outro (`veio`), e `saldo` diz se está adiantado ou atrás. Tocar no mês mostra os aportes dele e registra outro.
 - O simulador começa com a carteira mais os aportes de tipos que não estão nela.
-- Aporte de freela ou extra (`regra.deFora[id]`, vira `x.deFora` em `useFinancas`) conta no guardado e não desconta da sobra (`investDaRenda` x `totalInvest`).
+- Aporte que já tinha saído da conta ou de freela (`regra.deFora[id]`; botão no Resumo marca todos do mês, vira `x.deFora` em `useFinancas`) conta no guardado e não desconta da sobra (`investDaRenda` x `totalInvest`).
 - Em Investir, sem meta própria, a meta do mês é o que o plano manda guardar.
 
 ### Salário: planejado x recebido
