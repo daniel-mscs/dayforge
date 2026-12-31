@@ -213,8 +213,9 @@ export default function Carteira({ user, onPatrimonio, registrarAporte }) {
 
   const patrimonio = calc.atual;
   useEffect(() => {
-    onPatrimonio?.(patrimonio);
-  }, [patrimonio, onPatrimonio]);
+    // Junto vai o tipo de aporte do que está na carteira, pra não somar duas vezes
+    onPatrimonio?.({ total: patrimonio, tipos: ativos.map((a) => tipoDe(a.tipo).aporte) });
+  }, [patrimonio, ativos, onPatrimonio]);
 
   const [salvarPrecos, salvandoPrecos] = useTravado(async () => {
     const mudou = ativos.filter((a) => num(precos[a.id]) > 0 && num(precos[a.id]) !== Number(a.preco_atual));

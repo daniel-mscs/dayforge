@@ -13,7 +13,9 @@ export default function Investir({ user, fin, m, i, lancar, editar }) {
   const { ano, mes } = deIdx(i);
   const meta = metaPropria || soma((fin.planos[ano]?.linhas || []).filter((l) => l.tipo === "futuro"), (l) => l.valores[mes]);
   const [novaMeta, setNovaMeta] = useState(null);
-  const [patrimonio, setPatrimonio] = useState(0);
+  const [carteira, setCarteira] = useState({ total: 0, tipos: [] });
+  // A carteira já vale pelos aportes do mesmo tipo; dos outros, soma o que foi aportado
+  const patrimonio = carteira.total + soma(d.investimentos.filter((a) => !carteira.tipos.includes(a.tipo)), (a) => a.valor);
   const meses = Array.from({ length: 12 }, (_, k) => i - 11 + k).map((x) => ({
     x, v: soma(d.investimentos.filter((a) => idxMes(a.ano, a.mes) === x), (a) => a.valor),
   }));
@@ -28,7 +30,7 @@ export default function Investir({ user, fin, m, i, lancar, editar }) {
   };
   return (
     <>
-      <Carteira user={user} onPatrimonio={setPatrimonio} registrarAporte={(tipo, valor, data) => {
+      <Carteira user={user} onPatrimonio={setCarteira} registrarAporte={(tipo, valor, data) => {
         const [a, me] = data.split("-").map(Number);
         return fin.inserir("investimentos", [{ ano: a, mes: me - 1, tipo, valor }]);
       }} />
@@ -89,7 +91,7 @@ function Simulador({ inicial, aporteInicial }) {
   return (
     <Bloco titulo="Se eu continuar assim" dica="Simulação com juros compostos, não é garantia. Com 6% ao ano acima da inflação, o resultado sai em dinheiro de hoje.">
       <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-        <Campo nome="Já tenho"><Valor value={tem} onChange={setTem} /></Campo>
+        <Campo nome="Já tenho" dica="Vem dos seus aportes e da carteira. Dá pra mudar."><Valor value={tem} onChange={setTem} /></Campo>
         <Campo nome="Aporte por mês"><Valor value={aporte} onChange={setAporte} /></Campo>
       </div>
       <Campo nome="Rendimento ao ano (%)"><input inputMode="decimal" value={taxa} onChange={(e) => setTaxa(e.target.value.replace(/[^\d.,]/g, ""))} /></Campo>
