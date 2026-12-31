@@ -120,8 +120,8 @@ export default function VisaoGeral({ fin, m, i, idxHoje, pessoas, irPara, setI, 
         <div style={{ marginTop: 12, borderTop: "1px solid #ffffff10", paddingTop: 6 }}>
           <Par nome="Entrou" valor={m.entrou < 0 ? fmtBRL(m.entrou) : `+ ${fmtBRL(m.entrou)}`} onClick={() => irPara("entradas")} />
           <Par nome={m.partes.length ? <>Cartão <span style={{ fontSize: 12, color: COR.sub }}>seu {fmtBRL(r2(totalCartao - soma(m.partes, (p) => p.valor)))}</span></> : "Cartão"} valor={`− ${fmtBRL(totalCartao)}`} />
-          <Par nome="Contas e gastos" valor={`− ${fmtBRL(r2(m.saiu + m.aindaSai - totalCartao - m.totalInvest))}`} />
-          {m.totalInvest > 0 && <Par nome="Investi" valor={`− ${fmtBRL(m.totalInvest)}`} onClick={() => irPara("investir")} />}
+          <Par nome="Contas e gastos" valor={`− ${fmtBRL(r2(m.saiu + m.aindaSai - totalCartao - m.investDaRenda))}`} />
+          {m.investDaRenda > 0 && <Par nome="Investi" valor={`− ${fmtBRL(m.investDaRenda)}`} onClick={() => irPara("investir")} />}
           <Par forte nome={<b style={{ color: COR.txt }}>{m.livre >= 0 ? "Sobra" : "Falta"}</b>} valor={fmtBRL(m.livre)} cor={m.livre >= 0 ? "#34d399" : COR.ruim} />
           {ehAtual && <Par nome="Na conta agora (estimado)" valor={fmtBRL(m.naConta)} />}
         </div>

@@ -304,7 +304,7 @@ export function saldoTrazido(d, i) {
     (anc ? Number(anc.valor) : 0) +
       soma(entre(d.entradas).filter((x) => !ehSobra(x.nome)), (x) => x.valor) -
       soma(entre(d.gastos).filter((x) => !x.repetido), (x) => x.valor) -
-      soma(entre(d.investimentos), (x) => x.valor) -
+      soma(entre(d.investimentos).filter((x) => !x.deFora), (x) => x.valor) -
       soma(entre(d.contas), valorConta),
   );
 }
@@ -390,10 +390,12 @@ export function calcularMes(d, i, regra = REGRA_PADRAO) {
   const totalEntradas = soma(entradas.filter((e) => !ehSobra(e.nome)), (e) => e.valor);
   const reembolsos = soma(entradas.filter(ehReembolso), (e) => e.valor);
   const totalInvest = soma(investimentos, (x) => x.valor);
+  // Freela que foi direto pro investimento não passou pelo dinheiro do mês
+  const investDaRenda = soma(investimentos.filter((x) => !x.deFora), (x) => x.valor);
   const pendentes = contas.filter((c) => !contaPaga(c));
   const totalPendente = soma(pendentes, (c) => c.planejado);
   const saiu = r2(
-    soma(gastos, (g) => g.valor) + totalInvest + soma(contas.filter(contaPaga), (c) => c.valor_pago),
+    soma(gastos, (g) => g.valor) + investDaRenda + soma(contas.filter(contaPaga), (c) => c.valor_pago),
   );
 
   // Pra onde foi o MEU dinheiro (sem a parte dos outros, sem contar fatura 2x)
@@ -438,7 +440,7 @@ export function calcularMes(d, i, regra = REGRA_PADRAO) {
   const grupos = {
     essenciais: soma(destinos.filter((x) => x.grupo === "essenciais"), (x) => x.valor),
     desejos: soma(destinos.filter((x) => x.grupo === "desejos"), (x) => x.valor),
-    futuro: totalInvest,
+    futuro: investDaRenda,
   };
 
   const trazido = saldoTrazido(d, i);
@@ -447,7 +449,7 @@ export function calcularMes(d, i, regra = REGRA_PADRAO) {
   return {
     i, gastos, cartao, entradas, investimentos, contas, pendentes, faturas, pagamentos,
     destinos, categorias, grupos,
-    totalEntradas, reembolsos, renda: r2(totalEntradas - reembolsos - deOutros), totalInvest, partes, deOutros,
+    totalEntradas, reembolsos, renda: r2(totalEntradas - reembolsos - deOutros), totalInvest, investDaRenda, partes, deOutros,
     totalCartao, meuCartao, outrosCartao: r2(totalCartao - meuCartao),
     // A sobra do mês anterior entra como entrada. sobraAuto = o que veio e ainda não está na lista
     entrou: r2(trazido + totalEntradas),

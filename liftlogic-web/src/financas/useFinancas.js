@@ -47,7 +47,6 @@ export function useFinancas(user) {
   // Abre com o que estava no aparelho e atualiza por trás
   const [salvo] = useState(() => lerCache("financas", user.id));
   const [dados, setDados] = useState(() => ({ ...VAZIO, ...salvo?.d }));
-  const d = useMemo(() => marcarRepetidos(dados), [dados]);
   const [config, setConfig] = useState(salvo?.config || { dia_fechamento_cartao: 5, meta_investimento_mensal: 0 });
   const [colunas, setColunas] = useState(!!salvo?.colunas);
   const [estado, setEstado] = useState(salvo ? "pronto" : "carregando"); // carregando | pronto | erro
@@ -61,6 +60,11 @@ export function useFinancas(user) {
   const chaveRegra = `dayforge-fin-regra-${user.id}`;
   const chavePulos = `dayforge-fin-pulos-${user.id}`;
   const [regra, setRegra] = useState(() => ({ ...REGRA_PADRAO, ...lerLocal(chaveRegra, {}) }));
+  const d = useMemo(() => {
+    const x = marcarRepetidos(dados);
+    if (!regra.deFora) return x;
+    return { ...x, investimentos: x.investimentos.map((a) => (regra.deFora[a.id] ? { ...a, deFora: true } : a)) };
+  }, [dados, regra.deFora]);
 
   // Plano do ano. Vai no mesmo jsonb "regra" da conta, na chave "planos"
   const chavePlanos = `dayforge-fin-planos-${user.id}`;
@@ -296,6 +300,8 @@ export function useFinancas(user) {
   const salvarDia = (id, dia) => salvarNaRegra("dias", id, dia);
   // A entrada com esse nome é a parte da pessoa no cartão?
   const salvarParte = (nome, sim) => salvarNaRegra("partes", chavePessoa(nome), sim ? "sim" : "nao");
+  // Aporte com dinheiro que não passou pelo mês (freela, extra)
+  const salvarDeFora = (id, sim) => salvarNaRegra("deFora", id, sim ? "sim" : null);
   const salvarRecebido = (id, r) => salvarNaRegra("recebidos", id, r);
   const salvarQuinto = (nome, sim) => salvarNaRegra("quinto", chavePessoa(nome), sim ? "sim" : "nao");
   // Pra não sugerir de novo uma assinatura que a pessoa cancelou
@@ -370,7 +376,7 @@ export function useFinancas(user) {
   return {
     d, config, regra, planos, estado, atualizado, colunas, carregar,
     inserir, atualizar, atualizarCompra, atualizarCompras, apagar,
-    salvarLimite, salvarSaldo, salvarMetaInvest, salvarRegra, salvarPlano, salvarPrazo, salvarDono, salvarDia, salvarParte, salvarRecebido, salvarQuinto, marcarCancelada,
+    salvarLimite, salvarSaldo, salvarMetaInvest, salvarRegra, salvarPlano, salvarPrazo, salvarDono, salvarDia, salvarParte, salvarDeFora, salvarRecebido, salvarQuinto, marcarCancelada,
     somarReembolso, acharReembolso, tirarReembolso, aplicarRecorrentes, pularRecorrente,
   };
 }

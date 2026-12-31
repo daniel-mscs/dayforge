@@ -43,6 +43,7 @@ function inicial({ tipo, item, pessoa, cartaoId, i, cartoes }) {
     valorEhParcela: false,
     ajuste: 0,
     invest: x.tipo || INVEST_TIPOS[0],
+    deFora: !!x.deFora,
     paga: tipo === "conta" && !!item && contaPaga(x),
     valorPago: paraCampo(item && tipo === "conta" ? x.valor_pago ?? x.planejado : ""),
     todas: true,
@@ -171,6 +172,8 @@ export default function Lancar({ fin, i, alvo, pessoas, onFechar }) {
     if (!ok) return;
     if (tipo === "entrada" && ehParte !== ehParteDeOutro(f.nome, regra.partes)) await fin.salvarParte(f.nome, ehParte);
     if (tipo === "entrada" && ehQuinto !== ehSalario(f.nome, regra.quinto)) await fin.salvarQuinto(f.nome, ehQuinto);
+    const idAporte = tipo === "investimento" && (item?.id || ok[0]?.id);
+    if (idAporte && f.deFora !== !!item?.deFora) await fin.salvarDeFora(idAporte, f.deFora);
     if (ok !== "avisado") toast(item ? "Atualizado!" : "Lançado!", "success");
     onFechar();
   });
@@ -227,6 +230,7 @@ export default function Lancar({ fin, i, alvo, pessoas, onFechar }) {
             valor={f.invest}
             onChange={(v) => set({ invest: v })}
           />
+          <Marcar checked={f.deFora} onChange={(v) => set({ deFora: v })}>Dinheiro de freela ou extra: não desconta da sobra do mês</Marcar>
         </Campo>
       ) : (
         <Campo nome={{ divida: "Motivo (opcional)", entrada: "De onde veio", conta: "Nome da conta", cartao: "O que foi comprado" }[tipo] || "O que foi"}>

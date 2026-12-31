@@ -353,7 +353,7 @@ function Guardou({ g, cor, fin, ano, idxHoje, editar, lancar }) {
         {x.feito > 0 && dif !== 0 && <div style={{ fontSize: 12, color: dif > 0 ? "#34d399" : COR.sub, marginBottom: 6 }}>{dif > 0 ? `${fmtBRL(dif)} a mais que o planejado` : x.veio >= -dif ? "O que faltou já foi coberto por outro mês" : `Faltam ${fmtBRL(-dif - x.veio)} neste mês`}</div>}
         {aportes.map((a) => (
           <Linha
-            key={a.id} nome={a.tipo} valor={fmtBRL(a.valor)} onClick={() => editar("investimento", a)}
+            key={a.id} nome={a.tipo} detalhe={a.deFora && "Freela ou extra, não sai da sobra"} valor={fmtBRL(a.valor)} onClick={() => editar("investimento", a)}
             onApagar={() => apagarLancamentos(fin, [{ tipo: "investimento", x: a }], `Apagar o aporte de ${fmtBRL(a.valor)}?`)}
           />
         ))}

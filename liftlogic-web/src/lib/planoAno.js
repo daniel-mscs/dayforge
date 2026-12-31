@@ -88,7 +88,7 @@ export function rascunhoDoAno(d, ano, idxHoje, regra = REGRA_PADRAO, novoId) {
       r.tipo === "investimento" ? "futuro" : r.tipo === "conta" ? "essenciais" : grupoDaCategoria(r.categoria, regra);
     por(tipo, r.nome, valoresIguais(r.valor));
   });
-  if (!investe.length) por("futuro", "Investimentos (média)", valoresIguais(media((m) => m.totalInvest)));
+  if (!investe.length) por("futuro", "Investimentos (média)", valoresIguais(media((m) => m.investDaRenda)));
 
   const parcelas = d.cartao.filter((c) => Number(c.ano) === ano && c.total_parcelas > 1 && c.meu > 0);
   ["essenciais", "desejos"].forEach((g) => {
