@@ -70,7 +70,7 @@ Rodar o gradlew com `bash`, sem `chmod`, pra não mudar o modo do arquivo no git
 - Meta com mês: o prazo fica em `financeiro_config.regra.prazos` (id da meta → idxMes). `ritmoMeta` divide o que falta do mês que vem até o anterior ao da meta.
 - Recorrentes só entram no mês atual e no próximo, nunca em mês passado.
 
-Último APK: **DayForge v18** (debug), com tudo acima.
+Último APK: **DayForge v19** (debug, 01/01/2027), com tudo deste arquivo até aqui.
 
 ### Abas de Finanças (30/12/2026)
 - Uma aba por coisa, com o nome dela: Resumo, Gastos, Entradas, Contas, Cartão, A receber, Assinaturas, Investir, Metas e Ano. Juntar tudo em Extrato/Planejar deixou confuso: não voltar.
