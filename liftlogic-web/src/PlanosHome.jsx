@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { supabase } from "./lib/supabase";
+import { ligarItens } from "./lib/planoLigado";
+import { lerFinancasDoPlano } from "./lib/planoFinancas";
 
 const brl = (v) =>
   Number(v || 0).toLocaleString("pt-BR", {
@@ -38,11 +40,11 @@ export function PlanosHomeCard({ user, onAbrir, desativado }) {
       supabase.from("planos").select("*").eq("user_id", user.id),
       supabase.from("plano_itens").select("*").eq("user_id", user.id),
       supabase.from("plano_aportes").select("*").eq("user_id", user.id),
-    ]).then(([p, i, a]) =>
+      lerFinancasDoPlano(user.id),
+    ]).then(([p, i, a, fin]) =>
       setDados({
         planos: p.data || [],
-        itens: i.data || [],
-        aportes: a.data || [],
+        ...ligarItens(i.data || [], a.data || [], fin),
       }),
     );
   }, [user.id]);
@@ -63,7 +65,7 @@ export function PlanosHomeCard({ user, onAbrir, desativado }) {
   const resumo = ordenados.slice(0, 2).map((pl) => {
     const its = dados.itens.filter((i) => i.plano_id === pl.id);
     const feitos = its.filter((i) => i.feito).length;
-    const comAporte = its.filter((i) => Number(i.aporte_mensal) > 0);
+    const comAporte = its.filter((i) => Number(i.aporte_mensal) > 0 && !i.semMes);
     const meta = comAporte.reduce((s, i) => s + Number(i.aporte_mensal), 0);
     const faltaTotal = comAporte.reduce((s, i) => {
       const doMes = dados.aportes

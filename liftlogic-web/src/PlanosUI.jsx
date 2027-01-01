@@ -147,9 +147,10 @@ function CampoDinheiro({ rotulo, value, onChange, cor }) {
 }
 
 // Campos de meta + quanto já juntou, com barra de preview
-export function PainelDinheiro({ editando, setEditando }) {
+export function PainelDinheiro({ editando, setEditando, fontes }) {
   const alvo = Number(editando.alvo) || 0;
-  const atual = Number(editando.atual) || 0;
+  const fonte = fontes?.find((f) => f.id === editando.liga);
+  const atual = fonte ? fonte.valor : Number(editando.atual) || 0;
   const pct = alvo > 0 ? Math.min(100, (atual / alvo) * 100) : 0;
   return (
     <div
@@ -172,13 +173,47 @@ export function PainelDinheiro({ editando, setEditando }) {
           value={editando.alvo}
           onChange={(v) => setEditando({ ...editando, alvo: v })}
         />
-        <CampoDinheiro
-          rotulo="JÁ JUNTEI"
-          cor="#34d399"
-          value={editando.atual}
-          onChange={(v) => setEditando({ ...editando, atual: v })}
-        />
+        {!fonte && (
+          <CampoDinheiro
+            rotulo="JÁ JUNTEI"
+            cor="#34d399"
+            value={editando.atual}
+            onChange={(v) => setEditando({ ...editando, atual: v })}
+          />
+        )}
       </div>
+      {fontes && (
+        <label style={{ display: "block" }}>
+          <span style={{ display: "block", fontSize: 10, fontWeight: 800, letterSpacing: "0.08em", color: "#64748b", marginBottom: 4 }}>
+            DE ONDE VEM O DINHEIRO
+          </span>
+          <select
+            value={fonte ? fonte.id : ""}
+            onChange={(e) => setEditando({ ...editando, liga: e.target.value })}
+            style={{
+              width: "100%",
+              background: "#0f1115",
+              border: "1px solid #34d39955",
+              borderRadius: 10,
+              color: "#f8fafc",
+              fontSize: 14,
+              padding: "11px 10px",
+            }}
+          >
+            <option value="">Eu anoto aqui</option>
+            {fontes.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.nome} ({fmtBRL(f.valor)})
+              </option>
+            ))}
+          </select>
+          {fonte && (
+            <span style={{ display: "block", fontSize: 11, color: "#94a3b8", marginTop: 4 }}>
+              Se atualiza sozinho pelas Finanças.
+            </span>
+          )}
+        </label>
+      )}
       <CampoDinheiro
         rotulo="APORTE MENSAL (OPCIONAL)"
         cor="#fbbf24"
@@ -292,6 +327,7 @@ export function ResumoMensal({ item, aportes, prazo, onAportar }) {
         >
           {batida ? "✅ META DE" : "📅 APORTE DE"} {MESES[mes].toUpperCase()}
         </span>
+        {onAportar && (
         <button
           type="button"
           onClick={onAportar}
@@ -308,6 +344,7 @@ export function ResumoMensal({ item, aportes, prazo, onAportar }) {
         >
           + Aportar
         </button>
+        )}
       </div>
       <div
         style={{

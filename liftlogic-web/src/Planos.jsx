@@ -5,6 +5,8 @@ import { useTravado } from "./lib/useTravado";
 import { toast } from "./lib/toast";
 import { askConfirm, askPrompt } from "./lib/confirm";
 import { MODELOS_PLANO } from "./lib/planosModelos";
+import { fontesLivres, ligarItens } from "./lib/planoLigado";
+import { lerFinancasDoPlano, salvarLiga } from "./lib/planoFinancas";
 import { Interruptor, PainelDinheiro, ResumoMensal } from "./PlanosUI";
 import {
   DndContext,
@@ -239,6 +241,13 @@ export default function Planos({ user }) {
       .then(({ data }) => setAportes(data || []));
   }, [user.id]);
 
+  // Itens ligados às Finanças mostram o valor de lá (null = não deu pra ler)
+  const [financas, setFinancas] = useState(null);
+  useEffect(() => {
+    lerFinancasDoPlano(user.id).then(setFinancas);
+  }, [user.id]);
+  const vivos = ligarItens(itens, aportes, financas);
+
   const escolherModelo = (id) => {
     setModeloId(id);
     const m = MODELOS_PLANO.find((x) => x.id === id);
@@ -304,7 +313,7 @@ export default function Planos({ user }) {
   });
 
   const plano = planos.find((p) => p.id === abertoId);
-  const itensDoPlano = itens
+  const itensDoPlano = vivos.itens
     .filter((i) => i.plano_id === abertoId)
     .sort((a, b) => (a.ordem || 0) - (b.ordem || 0));
 
@@ -510,7 +519,8 @@ export default function Planos({ user }) {
       grupo: item.grupo,
       usaValor: item.valor_alvo !== null && item.valor_alvo !== undefined,
       alvo: item.valor_alvo ?? "",
-      atual: item.valor_atual ?? 0,
+      atual: (item.fonte ? item.anotado : item.valor_atual) ?? 0,
+      liga: financas?.ligas[item.id] || "",
       mensal: item.aporte_mensal ?? "",
     });
 
@@ -535,6 +545,12 @@ export default function Planos({ user }) {
     setItens((prev) =>
       prev.map((i) => (i.id === editando.id ? { ...i, ...payload } : i)),
     );
+    const liga = editando.usaValor ? editando.liga : "";
+    if (financas && liga !== (financas.ligas[editando.id] || "")) {
+      const { ligas, error: e } = await salvarLiga(user.id, editando.id, liga);
+      if (e) return toast("O item foi salvo, mas a ligação com as Finanças não. Tente de novo.", "error");
+      setFinancas((f) => ({ ...f, ligas }));
+    }
     setEditando(null);
   };
 
@@ -824,12 +840,12 @@ export default function Planos({ user }) {
                                         >
                                           {item.texto}
                                         </div>
-                                        {temValor && item.aporte_mensal > 0 && (
+                                        {temValor && item.aporte_mensal > 0 && !item.semMes && (
                                           <ResumoMensal
                                             item={item}
-                                            aportes={aportes}
+                                            aportes={vivos.aportes}
                                             prazo={plano.prazo}
-                                            onAportar={() => guardarValor(item)}
+                                            onAportar={item.fonte ? null : () => guardarValor(item)}
                                           />
                                         )}
                                         {temValor && (
@@ -857,6 +873,11 @@ export default function Planos({ user }) {
                                               cor="#10b981"
                                               altura={5}
                                             />
+                                            {item.fonte ? (
+                                              <div style={{ marginTop: 6, fontSize: 11, color: "#34d399" }}>
+                                                🔗 Vem das Finanças: {item.fonte}
+                                              </div>
+                                            ) : (
                                             <button
                                               onClick={() => guardarValor(item)}
                                               style={{
@@ -879,6 +900,7 @@ export default function Planos({ user }) {
                                               <PiggyBank size={12} /> Guardei
                                               mais
                                             </button>
+                                            )}
                                           </div>
                                         )}
                                       </div>
@@ -952,6 +974,7 @@ export default function Planos({ user }) {
                                           <PainelDinheiro
                                             editando={editando}
                                             setEditando={setEditando}
+                                            fontes={financas && fontesLivres(item.id, itensDoPlano, financas)}
                                           />
                                         )}
                                         <div

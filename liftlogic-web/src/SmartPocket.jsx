@@ -12,6 +12,7 @@ import CartaoAba from "./financas/CartaoAba";
 import Pessoas from "./financas/Pessoas";
 import Investir from "./financas/Investir";
 import Assinaturas from "./financas/Assinaturas";
+import PlanosNasMetas from "./financas/PlanosNasMetas";
 import Planejar from "./financas/Planejar";
 import Regras from "./financas/Regras";
 import { Receber, SalarioDoAno, SalarioDoMes } from "./financas/Salario";
@@ -152,6 +153,7 @@ export default function SmartPocket({ user }) {
       {aba === "entradas" && <Extrato key="entradas" so="entrada" {...comum} />}
       {aba === "entradas" && <SalarioDoAno fin={fin} i={i} abrir={setReceber} />}
       {(aba === "contas" || aba === "metas") && <Planejar key={aba} {...comum} mostra={aba} pessoas={nomes} />}
+      {aba === "metas" && <PlanosNasMetas user={user} fin={fin} />}
       {aba === "cartao" && <CartaoAba {...comum} key={i} qual={qualCartao} setQual={setQualCartao} setI={setI} pessoas={nomes} />}
       {aba === "pessoas" && <Pessoas {...comum} pessoas={pessoas} />}
       {aba === "investir" && <Investir {...comum} user={user} />}

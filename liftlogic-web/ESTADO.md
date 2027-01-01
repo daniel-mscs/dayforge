@@ -66,6 +66,7 @@ Rodar o gradlew com `bash`, sem `chmod`, pra não mudar o modo do arquivo no git
 - Plano do ano = o que a pessoa preencheu + os lançamentos de cada mês, juntados na hora por `planoVivo` (`src/lib/contasNoPlano.js`), sem salvar as linhas `conta-...`. Salvar sempre em cima do `guardado`, nunca do plano juntado. `soManual` desliga. Entrada com nome de sobra/saldo não vira renda.
 - Dono da meta: nome livre em `financeiro_config.regra.donos` (id da meta → nome). A coluna `pessoa` só é lida nas metas antigas. O app é pra ser vendido: não deixar nome de pessoa fixo no código.
 - Guardar na meta lança também um investimento no mês atual, se a pessoa deixar marcado.
+- Planos ligados às Finanças (`src/lib/planoLigado.js`): cada item de dinheiro pode puxar o valor de todos os aportes, de um tipo de aporte ou de uma meta. A escolha fica em `financeiro_config.regra.ligas` (id do item → fonte) e é feita no lápis do item, em Planos. O valor é lido na hora; `plano_itens.valor_atual` não muda. A mesma fonte não entra em dois itens do plano. Finanças › Metas mostra o plano e quanto falta por mês.
 - Meta com mês: o prazo fica em `financeiro_config.regra.prazos` (id da meta → idxMes). `ritmoMeta` divide o que falta do mês que vem até o anterior ao da meta.
 - Recorrentes só entram no mês atual e no próximo, nunca em mês passado.
 
