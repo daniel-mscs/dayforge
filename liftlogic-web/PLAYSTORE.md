@@ -67,7 +67,7 @@ Seus dados ficam protegidos e só você tem acesso. Sem anúncios.
 1. Gerar a chave UMA vez e guardar com backup, fora do repo:
    `keytool -genkey -v -keystore dayforge-upload.jks -alias upload -keyalg RSA -keysize 2048 -validity 10000`
 2. Criar `android/keystore.properties` (modelo em `android/keystore.properties.exemplo`; o arquivo é ignorado pelo git).
-3. `npx vite build && npx cap sync android && cd android && bash gradlew bundleRelease --no-daemon`
+3. `npm run build:apk && cd android && bash gradlew bundleRelease --no-daemon`
 4. Sai em `android/app/build/outputs/bundle/release/app-release.aab`. Subir no Console com Play App Signing ativado.
 5. A cada envio: subir `versionCode` e `versionName` em `android/app/build.gradle`.
 

@@ -1,6 +1,9 @@
-# Estado do DayForge (atualizado em 30/12/2026)
+# Estado do DayForge (atualizado em 01/01/2027)
 
 Arquivo pra começar uma sessão nova sem perder contexto. Leia inteiro antes de mexer.
+
+- `COMO-FUNCIONA.md`: mapa do app, tela por tela.
+- `IDEIAS.md`: o que consertar, melhorar e os planos futuros.
 
 ## O app
 - **DayForge**: app de rotina, treino, dieta, metas, finanças e RPG.
@@ -11,11 +14,11 @@ Arquivo pra começar uma sessão nova sem perder contexto. Leia inteiro antes de
   - Capacitor 8 (Android), appId `com.daniel.dayforge`
 - **Site:** https://dayforge.nukze.com.br (domínio próprio, projeto `mydayforge` na Vercel; `dayforge-web.vercel.app` continua funcionando). O projeto `lift-logic-core` só publica 404 e pode ser apagado.
 - **Android:** `versionCode 2` / `versionName "1.1"`, minSdk 24, target/compileSdk 36. APK debug até o v15. Release assinado já configurado (ver `PLAYSTORE.md`).
-- **Branch de trabalho:** `ccr-67f60004-tugyw3`. Antes de mexer, atualizar com a main: `git fetch origin main && git merge origin/main`.
+- **Branch de trabalho:** a da sessão. Antes de mexer, atualizar com a main: `git fetch origin main && git merge origin/main`.
 
 ## Regras combinadas
 - Responder em português.
-- Só fazer merge na `main` quando o Daniel pedir. Ele costuma querer as duas coisas: site e APK.
+- Publicar na `main` sem perguntar, depois de testar. APK só quando o Daniel pedir.
 - Supabase:
   - URL e anon key só como variáveis de build (`VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY`). Nunca commitar, nem em `.env`.
   - Nunca pedir nem usar a service_role.
