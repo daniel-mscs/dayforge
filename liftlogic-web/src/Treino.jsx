@@ -8,6 +8,7 @@ import React, {
 } from "react";
 import { supabase } from "./lib/supabase";
 import { salvou } from "./lib/salvou";
+import { faltouArquivo, recarregarUmaVez } from "./lib/recarregar";
 import { TextToSpeech } from "@capacitor-community/text-to-speech";
 import ModalDescanso from "./ModalDescanso";
 import {
@@ -234,7 +235,11 @@ class ProtecaoTela extends React.Component {
         </div>
         <button
           type="button"
-          onClick={() => this.setState({ erro: null })}
+          onClick={() =>
+            faltouArquivo(this.state.erro)
+              ? window.location.reload()
+              : this.setState({ erro: null })
+          }
           style={{
             background: "#6366f1",
             color: "#fff",
@@ -253,7 +258,13 @@ class ProtecaoTela extends React.Component {
 }
 
 function telaSobDemanda(nome) {
-  const Componente = lazy(IMPORTS_TELAS[nome]);
+  const Componente = lazy(() =>
+    IMPORTS_TELAS[nome]().catch((e) => {
+      // Recarregando: segura o "Carregando..." em vez de piscar o erro
+      if (faltouArquivo(e) && recarregarUmaVez()) return new Promise(() => {});
+      throw e;
+    }),
+  );
   const Tela = (props) => (
     <ProtecaoTela nome={nome}>
       <Suspense fallback={<TelaCarregando />}>

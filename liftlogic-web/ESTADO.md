@@ -24,11 +24,12 @@ Arquivo pra começar uma sessão nova sem perder contexto. Leia inteiro antes de
 
 ## Como gerar o APK
 ```
-npx vite build
-npx cap sync android
+npm run build:apk   # build sem o cache do PWA + cap sync
 cd android && bash gradlew assembleDebug --no-daemon -q
 # sai em android/app/build/outputs/apk/debug/app-debug.apk
 ```
+O APK não usa service worker: com ele, a primeira abertura depois de atualizar rodava a versão antiga e as telas davam "Essa tela teve um problema" (v19). O `sw.js` do build do APK só remove o antigo. Nunca gerar o APK com `vite build` puro. No site, `src/lib/recarregar.js` recarrega uma vez quando falta um arquivo.
+
 Rodar o gradlew com `bash`, sem `chmod`, pra não mudar o modo do arquivo no git.
 
 ## Como testar sem o banco real
@@ -70,7 +71,7 @@ Rodar o gradlew com `bash`, sem `chmod`, pra não mudar o modo do arquivo no git
 - Meta com mês: o prazo fica em `financeiro_config.regra.prazos` (id da meta → idxMes). `ritmoMeta` divide o que falta do mês que vem até o anterior ao da meta.
 - Recorrentes só entram no mês atual e no próximo, nunca em mês passado.
 
-Último APK: **DayForge v19** (debug, 01/01/2027), com tudo deste arquivo até aqui.
+Último APK: **DayForge v20** (debug, 01/01/2027), com tudo deste arquivo até aqui.
 
 ### Abas de Finanças (30/12/2026)
 - Uma aba por coisa, com o nome dela: Resumo, Gastos, Entradas, Contas, Cartão, A receber, Assinaturas, Investir, Metas e Ano. Juntar tudo em Extrato/Planejar deixou confuso: não voltar.
